@@ -763,6 +763,8 @@ details.mdet2:not(.card){margin-top:10px}
 .off ul{margin:2px 0 0;padding-left:18px;font-size:14px;line-height:1.45}
 .off li{margin:3px 0}
 .off-c{margin:6px 0 10px}.off-c ul{font-size:13px}
+.task.skip{opacity:.5}
+.task.skip .tt>span{text-decoration:line-through;text-decoration-color:var(--ink-3)}
 
 </style>
 </head><body>
@@ -1048,7 +1050,7 @@ var Sync = (function(){
     m["state|slotDone"]=s.slotDone||{};
     m["state|meta"]={cshSkip:s.cshSkip||0,seeded:!!s.seeded};
     if(s.news) m["state|news"]=s.news;
-    ["files","mathsEx","mathsCours","mathsDone","mathsCfg","quiz","quizOff","hgg","methEdits","agendaEdits","slotPins","slotBans","slotItems","ann","colleSujets","trin","gapi","press","runs"].forEach(function(k){ if(s[k]) m["state|"+k]=s[k]; });
+    ["files","mathsEx","mathsCours","mathsDone","mathsSkip","mathsCfg","quiz","quizOff","hgg","methEdits","agendaEdits","slotPins","slotBans","slotItems","ann","colleSujets","trin","gapi","press","runs"].forEach(function(k){ if(s[k]) m["state|"+k]=s[k]; });
     /* analyses des sujets de colle : un document par sujet (pour ne pas renvoyer tout à chaque changement) */
     Object.keys(s.colleEx||{}).forEach(function(k){ m["colle|"+k]=s.colleEx[k]; });
     return m;
@@ -2020,7 +2022,7 @@ var Plan = (function(){
       var f=files[fid]; if(!f || f.kind==="dm" || f.off) return;
       var dl=f.target || iso(addDays(parseISO(t),HORIZON-1)); if(dl<t) dl=iso(addDays(parseISO(t),3));
       (ex[fid].exos||[]).forEach(function(e,i){
-        var k=fid+"#"+i; if(done[k]) return;
+        var k=fid+"#"+i; if(done[k] || (s.mathsSkip||{})[k]) return; /* fait, ou mis de côté (« pas cette fois ») */
         out.push({key:"exo|"+k, ref:{k:"exo",id:k}, lab:"Ex. "+e.num+(e.titre?" · "+e.titre:"")+" ("+(f.label||f.name)+")", sub:"maths", min:Math.max(10,Math.min(120,e.minutes||30)), dl:dl, whole:true, spread:"exo|"+dl, star:!!e.classique});
       });
     });
@@ -2157,7 +2159,7 @@ var Plan = (function(){
   }
   function sig(){
     var s=Store.get();
-    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
+    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
   }
   function get(){ var k=sig(); if(memo.k!==k){ memo.v=compute(); memo.k=k; } return memo.v; }
   function forSlot(dISO, ev){
@@ -3132,15 +3134,16 @@ function exoCard(){
   var h='<section class="card"><div class="card-h"><h2>Exercices à faire</h2></div>';
   if(!fs.length) return h+'<div class="empty"><b>Aucun TD analysé</b>Dépose ton TD (et son corrigé) dans « Mes fichiers » : l\'app compte les exercices et les répartit sur tes créneaux de maths.</div></section>';
   var all=[]; fs.forEach(function(f){ (s.mathsEx[f.id].exos||[]).forEach(function(e,i){ all.push({f:f,e:e,k:f.id+"#"+i}); }); });
-  var left=all.filter(function(x){ return !s.mathsDone[x.k]; }), mins=left.reduce(function(a,x){ return a+(x.e.minutes||30); },0);
+  var sk=s.mathsSkip||{}, nsk=all.filter(function(x){ return sk[x.k] && !s.mathsDone[x.k]; }).length;
+  var left=all.filter(function(x){ return !s.mathsDone[x.k] && !sk[x.k]; }), mins=left.reduce(function(a,x){ return a+(x.e.minutes||30); },0);
   var P=Plan.get(), late=P.unplaced.filter(function(x){ return x.ref&&x.ref.k==="exo"; });
-  h+='<div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:8px"><div><div style="font-size:26px;font-weight:800">'+left.length+'<span class="small muted"> / '+all.length+'</span></div><div class="small muted">exercices restants</div></div><div><div style="font-size:26px;font-weight:800">'+durTxt(mins)+'</div><div class="small muted">de travail estimé</div></div></div>';
+  h+='<div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:8px"><div><div style="font-size:26px;font-weight:800">'+left.length+'<span class="small muted"> / '+all.length+'</span></div><div class="small muted">exercices restants'+(nsk?' · '+nsk+' mis de côté':'')+'</div></div><div><div style="font-size:26px;font-weight:800">'+durTxt(mins)+'</div><div class="small muted">de travail estimé</div></div></div>';
   if(late.length) h+='<div class="note-box" style="margin:0 0 8px">'+plural(late.length,"exercice")+' ne tiennent pas dans tes créneaux avant la date choisie : repousse la date ou marque des exercices comme faits.</div>';
   fs.forEach(function(f){
-    var X=s.mathsEx[f.id], ex=X.exos||[], dn=ex.filter(function(e,i){ return s.mathsDone[f.id+"#"+i]; }).length;
-    h+='<details class="card flat" style="margin-top:8px"'+(dn<ex.length?" open":"")+'><summary style="cursor:pointer"><b>'+esc(f.label||f.name)+'</b> <span class="small muted">· '+esc(X.chap||f.chap||"")+' · '+dn+'/'+ex.length+' faits · à finir avant '+(f.target?fmtDay(f.target):"—")+(X.corrige?"":" · sans corrigé")+'</span></summary><div class="tasks" style="margin-top:6px">';
-    ex.forEach(function(e,i){ var k=f.id+"#"+i, d=!!s.mathsDone[k], w=whenTxt("exo|"+k);
-      h+='<div class="task'+(d?" done":"")+'"><button class="check'+(d?" on":"")+'" data-a="exo" data-k="'+esc(k)+'" aria-label="Fait">'+(d?I.check:"")+'</button><div class="tt"><span>Ex. '+esc(e.num)+(e.titre?' · '+esc(e.titre):'')+(e.classique?' <span title="classique à savoir refaire">★</span>':'')+'</span><div class="tm"><span class="meta">'+durTxt(e.minutes||30)+'</span><span class="meta">'+["","facile","moyen","difficile"][e.difficulte||2]+'</span>'+(e.questions?'<span class="meta">'+plural(e.questions,"question")+'</span>':'')+(d?'':w?'<span class="meta">prévu '+esc(w)+'</span>':'<span class="meta late">pas de créneau</span>')+'</div></div><span class="row" style="gap:2px"><button class="chip" data-a="exomin" data-k="'+esc(k)+'" data-v="-10" aria-label="Moins de temps">−</button><button class="chip" data-a="exomin" data-k="'+esc(k)+'" data-v="10" aria-label="Plus de temps">+</button></span></div>'; });
+    var X=s.mathsEx[f.id], ex=X.exos||[], dn=ex.filter(function(e,i){ return s.mathsDone[f.id+"#"+i]; }).length, ns=ex.filter(function(e,i){ return sk[f.id+"#"+i] && !s.mathsDone[f.id+"#"+i]; }).length;
+    h+='<details class="card flat" style="margin-top:8px"'+(dn+ns<ex.length?" open":"")+'><summary style="cursor:pointer"><b>'+esc(f.label||f.name)+'</b> <span class="small muted">· '+esc(X.chap||f.chap||"")+' · '+dn+'/'+ex.length+' faits'+(ns?' · '+ns+' de côté':'')+' · à finir avant '+(f.target?fmtDay(f.target):"—")+(X.corrige?"":" · sans corrigé")+'</span></summary><div class="tasks" style="margin-top:6px">';
+    ex.forEach(function(e,i){ var k=f.id+"#"+i, d=!!s.mathsDone[k], off=!d && !!sk[k], w=off?null:whenTxt("exo|"+k);
+      h+='<div class="task'+(d?" done":"")+(off?" skip":"")+'"><button class="check'+(d?" on":"")+'" data-a="exo" data-k="'+esc(k)+'" aria-label="Fait">'+(d?I.check:"")+'</button><div class="tt"><span>Ex. '+esc(e.num)+(e.titre?' · '+esc(e.titre):'')+(e.classique?' <span title="classique à savoir refaire">★</span>':'')+'</span><div class="tm"><span class="meta">'+durTxt(e.minutes||30)+'</span><span class="meta">'+["","facile","moyen","difficile"][e.difficulte||2]+'</span>'+(e.questions?'<span class="meta">'+plural(e.questions,"question")+'</span>':'')+(d?'':off?'<span class="meta">mis de côté : pas prévu</span>':w?'<span class="meta">prévu '+esc(w)+'</span>':'<span class="meta late">pas de créneau</span>')+'</div></div><span class="row" style="gap:2px">'+(d?'':'<button class="chip'+(off?" on":"")+'" data-a="exoskip" data-k="'+esc(k)+'" title="'+(off?"Le remettre au programme":"Je ne compte pas le faire")+'">'+(off?"Reprendre":"Pas cette fois")+'</button>')+(off?'':'<button class="chip" data-a="exomin" data-k="'+esc(k)+'" data-v="-10" aria-label="Moins de temps">−</button><button class="chip" data-a="exomin" data-k="'+esc(k)+'" data-v="10" aria-label="Plus de temps">+</button>')+'</span></div>'; });
     h+='</div></details>';
   });
   return h+'</section>';
@@ -3976,6 +3979,7 @@ document.addEventListener("click",function(ev){
   if(a==="fopen"){ Files.open(b.getAttribute("data-id")); return; }
   if(a==="fdel"){ var fx=s.files[b.getAttribute("data-id")]; if(fx && confirmDel(fx)){ Files.remove(fx.id); Plan.invalidate(); render(); } return; }
   if(a==="freanalyse"){ var fid=b.getAttribute("data-id"); Files.analyze(fid).then(function(){ toast("Analyse terminée."); Plan.invalidate(); window.__prepaRefresh(); },function(e){ toast("Analyse impossible : "+(e&&e.message||e)); window.__prepaRefresh(); }); render(); return; }
+  if(a==="exoskip"){ var xk=b.getAttribute("data-k"); s.mathsSkip=s.mathsSkip||{}; if(s.mathsSkip[xk]) delete s.mathsSkip[xk]; else s.mathsSkip[xk]=iso(today()); save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast(s.mathsSkip[xk]?"Mis de côté : il n'est plus planifié.":"Remis au programme."); return; }
   if(a==="exo"){ var ek=b.getAttribute("data-k"); if(s.mathsDone[ek]) delete s.mathsDone[ek]; else s.mathsDone[ek]=iso(today()); save(); render(); return; }
   if(a==="exomin"){ var em=b.getAttribute("data-k").split("#"), eo=((s.mathsEx[em[0]]||{}).exos||[])[+em[1]]; if(eo){ eo.minutes=Math.max(5,(eo.minutes||30)+(+b.getAttribute("data-v"))); eo.perso=true; save(); render(); } return; }
   if(a==="annopen"){ annSheet(b.getAttribute("data-id")); return; }

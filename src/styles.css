@@ -742,3 +742,5 @@ details.mdet2:not(.card){margin-top:10px}
 .off ul{margin:2px 0 0;padding-left:18px;font-size:14px;line-height:1.45}
 .off li{margin:3px 0}
 .off-c{margin:6px 0 10px}.off-c ul{font-size:13px}
+.task.skip{opacity:.5}
+.task.skip .tt>span{text-decoration:line-through;text-decoration-color:var(--ink-3)}

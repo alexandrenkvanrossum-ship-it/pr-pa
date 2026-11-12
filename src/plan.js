@@ -33,7 +33,7 @@ var Plan = (function(){
       var f=files[fid]; if(!f || f.kind==="dm" || f.off) return;
       var dl=f.target || iso(addDays(parseISO(t),HORIZON-1)); if(dl<t) dl=iso(addDays(parseISO(t),3));
       (ex[fid].exos||[]).forEach(function(e,i){
-        var k=fid+"#"+i; if(done[k]) return;
+        var k=fid+"#"+i; if(done[k] || (s.mathsSkip||{})[k]) return; /* fait, ou mis de côté (« pas cette fois ») */
         out.push({key:"exo|"+k, ref:{k:"exo",id:k}, lab:"Ex. "+e.num+(e.titre?" · "+e.titre:"")+" ("+(f.label||f.name)+")", sub:"maths", min:Math.max(10,Math.min(120,e.minutes||30)), dl:dl, whole:true, spread:"exo|"+dl, star:!!e.classique});
       });
     });
@@ -170,7 +170,7 @@ var Plan = (function(){
   }
   function sig(){
     var s=Store.get();
-    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
+    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
   }
   function get(){ var k=sig(); if(memo.k!==k){ memo.v=compute(); memo.k=k; } return memo.v; }
   function forSlot(dISO, ev){
