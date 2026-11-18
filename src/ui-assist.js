@@ -133,6 +133,6 @@ function geminiSheet(){
       if(P.acts==="bad") msg.ap={done:[],fail:["Gemini a renvoyé des modifications illisibles : rien n'a été changé, reformule ta demande."]};
       else if(P.acts&&P.acts.length){ msg.ap=asApply(P.acts); if(msg.ap.done.length) render(); }
       chat.push(msg); if(document.getElementById("chat-log")) geminiSheet();
-    },function(e){ chat.pop(); chat.push({role:"assistant",text:"Gemini n'a pas répondu ("+e.message+")."}); if(document.getElementById("chat-log")) geminiSheet(); });
+    },function(e){ chat.pop(); var em=String(e&&e.message||e); chat.push({role:"assistant",text:/546|ressources|trop lent|Modèles essayés|429|503/.test(em)?"Gemini est surchargé en ce moment : réessaie dans une ou deux minutes. (Pour chercher un sujet, la barre de recherche de la Grange comprend maintenant les phrases : « que de l'algèbre linéaire jusqu'à diagonalisation, sans bilinéaire ».)":"Gemini n'a pas répondu ("+em+")."}); if(document.getElementById("chat-log")) geminiSheet(); });
   });
 }

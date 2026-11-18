@@ -19,8 +19,10 @@ const cors = {
 async function callGemini(body: unknown, fast = false) {
   let last: unknown = null;
   const tried: string[] = [];
-  const t0 = Date.now(), BUDGET = 135000, PER = fast ? 25000 : 70000;
-  for (const m of MODELS) {
+  // conversation : modèles rapides d'abord, et 55 s au total (Supabase coupe à 150 s ; mieux vaut un message clair qu'une erreur 546)
+  const t0 = Date.now(), BUDGET = fast ? 55000 : 135000, PER = fast ? 18000 : 70000;
+  const order = fast ? [...MODELS.filter((m) => /lite/.test(m)), ...MODELS.filter((m) => !/lite/.test(m))] : MODELS;
+  for (const m of order) {
     const left = BUDGET - (Date.now() - t0);
     if (left < 8000) break;
     tried.push(m);

@@ -744,3 +744,5 @@ details.mdet2:not(.card){margin-top:10px}
 .off-c{margin:6px 0 10px}.off-c ul{font-size:13px}
 .task.skip{opacity:.5}
 .task.skip .tt>span{text-decoration:line-through;text-decoration-color:var(--ink-3)}
+.smart-q{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 2px 10px}
+.smart-q .chip{white-space:normal;text-align:left;max-width:100%}

@@ -1797,6 +1797,9 @@ document.addEventListener("click",function(ev){
   if(a==="fopen"){ Files.open(b.getAttribute("data-id")); return; }
   if(a==="fdel"){ var fx=s.files[b.getAttribute("data-id")]; if(fx && confirmDel(fx)){ Files.remove(fx.id); Plan.invalidate(); render(); } return; }
   if(a==="freanalyse"){ var fid=b.getAttribute("data-id"); Files.analyze(fid).then(function(){ toast("Analyse terminée."); Plan.invalidate(); window.__prepaRefresh(); },function(e){ toast("Analyse impossible : "+(e&&e.message||e)); window.__prepaRefresh(); }); render(); return; }
+  if(a==="annraw"){ S.annRaw=true; render(); return; }
+  if(a==="annsmart"){ S.annRaw=false; render(); return; }
+  if(a==="annsubjq"){ S.annQ=b.getAttribute("data-q"); S.annRaw=false; if(S.annF) S.annF.n=60; render(); window.scrollTo({top:0,behavior:"smooth"}); return; }
   if(a==="exoskip"){ var xk=b.getAttribute("data-k"); s.mathsSkip=s.mathsSkip||{}; if(s.mathsSkip[xk]) delete s.mathsSkip[xk]; else s.mathsSkip[xk]=iso(today()); save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast(s.mathsSkip[xk]?"Mis de côté : il n'est plus planifié.":"Remis au programme."); return; }
   if(a==="exo"){ var ek=b.getAttribute("data-k"); if(s.mathsDone[ek]) delete s.mathsDone[ek]; else s.mathsDone[ek]=iso(today()); save(); render(); return; }
   if(a==="exomin"){ var em=b.getAttribute("data-k").split("#"), eo=((s.mathsEx[em[0]]||{}).exos||[])[+em[1]]; if(eo){ eo.minutes=Math.max(5,(eo.minutes||30)+(+b.getAttribute("data-v"))); eo.perso=true; save(); render(); } return; }
@@ -1827,7 +1830,7 @@ document.addEventListener("click",function(ev){
 var annQT=null;
 document.addEventListener("input",function(ev){
   if(ev.target.id==="gr-q"){ clearTimeout(annQT); annQT=setTimeout(function(){ (S.gr=S.gr||{q:"",sub:"",type:""}).q=ev.target.value; S.grN={}; render(); },220); return; }
-  if(ev.target.id==="ann-q"){ clearTimeout(annQT); annQT=setTimeout(function(){ S.annQ=ev.target.value; if(S.annF) S.annF.n=60; render(); },220); return; }
+  if(ev.target.id==="ann-q"){ clearTimeout(annQT); annQT=setTimeout(function(){ S.annQ=ev.target.value; S.annRaw=false; if(S.annF) S.annF.n=60; render(); },220); return; }
   var r=ev.target.closest("[data-goal]"); if(!r) return;
   st().goals[r.getAttribute("data-goal")]=+r.value; save();
   var v=document.getElementById("goal-val"); if(v) v.textContent=f1(+r.value);

@@ -192,8 +192,80 @@ var Ann = (function(){
     return cand.slice(0,n).map(function(x){ return x.it; });
   }
   /* recherche et filtres (Grange) */
+  /* ---------- recherche en langage naturel ----------
+     « un sujet avec que de l'algèbre linéaire jusqu'à diagonalisation (sans endo symétriques, sans bilinéarité) »
+     → chapitres autorisés {L1, C2, C3}, exclus {C5, C6}. Rien n'est envoyé à un serveur : instantané et toujours disponible. */
+  var SYN=[
+    ["C0",/integrales? (generalisees?|impropres?)|integrale generalisee/],
+    ["C1",/(variables? aleatoires? |v\.?a\.? |lois? )?a densite|densites?\b|loi (normale|exponentielle|gamma|uniforme continue)/],
+    ["C2",/complements? d.algebre lineaire|changements? de base|matrices? semblables|\btrace\b|matrice de passage/],
+    ["C3",/diagonalis\w*|reduction|valeurs? propres?|vecteurs? propres?|sous.espaces? propres?|polynomes? annulateurs?|spectre/],
+    ["C4",/variables? aleatoires? discretes?|v\.?a\.? discretes?|couples? de (variables|v\.?a)|covariance|lois? (binomiale|de poisson|geometrique)/],
+    ["C5",/bilineari\w*|algebre bilineaire|produits? scalaires?|euclidien\w*|orthogona\w*|gram.schmidt|cauchy.schwarz/],
+    ["C6",/endo\w* symetriques?|matrices? symetriques?|theoreme spectral|auto.adjoint/],
+    ["C7",/plusieurs variables|gradient|hessienne|extremums?|extrema|points? critiques?|derivees? partielles?/],
+    ["C8",/optimisation sous contraintes?|sous contraintes?|lagrange/],
+    ["C9",/convergences? (de suites de v|en loi|en probabilite)|loi (faible )?des grands nombres|tchebychev|bienayme|\bmarkov\b|theoreme central limite/],
+    ["C10",/estimat\w*|intervalles? de confiance|biais/],
+    ["A1",/suites?|series?\b/],["A2",/developpements? limites?|\bdl\b|taylor|fonctions? d.une variable|etude de fonctions?/],
+    ["A3",/integration|integrales?(?! generalisee)/],["P1",/probabilites? discretes?|denombrement/]
+  ];
+  var DOMCH={L:["L1","C2","C3","C5","C6"],A:["A1","A2","A3","C0","C7","C8"],P:["P1","C1","C4","C9","C10"]};
+  var EPSYN=[["EML",/em ?lyon|\beml\b/],["EDHEC",/edhec/],["ECRI",/ecricome/],["HE",/maths? (1|i)\b|hec.essec/],["M2",/maths? (2|ii)\b|hec.escp/],["HEC",/\bhec\b/],["ESSEC",/\bessec\b/],["OH",/oral hec/],["OE",/oral escp|\bescp\b/]];
+  function chIn(txt){ var out=[]; var t=" "+txt+" ";
+    if(/algebre lineaire|\balgebre\b(?! bilineaire)/.test(t) && !/complements? d.algebre lineaire/.test(t)) out.push("L1");
+    SYN.forEach(function(x){ if(x[1].test(t) && out.indexOf(x[0])<0) out.push(x[0]); });
+    if(/\banalyse\b/.test(t)) DOMCH.A.forEach(function(c){ if(out.indexOf(c)<0) out.push(c); });
+    if(/\bprobas?\b|probabilites?(?! discretes)/.test(t) && !out.some(function(c){ return DOMCH.P.indexOf(c)>=0; })) DOMCH.P.forEach(function(c){ if(out.indexOf(c)<0) out.push(c); });
+    return out; }
+  function smart(q){
+    var n=" "+norm(q||"").replace(/[’']/g," ").replace(/[(),;.!?]/g," ").replace(/\s+/g," ")+" ";
+    var R={on:false, only:null, any:[], excl:[], eps:[], y0:null, y1:null, diff:null, dur:null, sujet:/\bsujets?\b/.test(n), notes:[]};
+    /* exclusions : « sans X », « pas de X », « hors X », « sauf X », jusqu'au prochain mot-clé */
+    n=n.replace(/\b(sans|pas de|pas d|hors|sauf|excepte|ni)\b(.*?)(?=\b(sans|pas de|pas d|hors|sauf|ni|avec|que de|que d|uniquement|seulement|jusqu|depuis|apres|avant|entre)\b|$)/g,function(m,k,body){ chIn(body).forEach(function(c){ if(R.excl.indexOf(c)<0) R.excl.push(c); }); R.on=true; return " "; });
+    /* « jusqu'à X » : tous les chapitres du même domaine jusqu'à X, dans l'ordre du programme */
+    var upto=[]; n=n.replace(/\bjusqu ?a(ux?)?\b(.*?)(?=\b(avec|que de|que d|uniquement|seulement|depuis|apres|avant|entre|sujet)\b|$)/g,function(m,x,body){ chIn(body).forEach(function(c){ Object.keys(DOMCH).forEach(function(d){ var L=DOMCH[d], i=L.indexOf(c); if(i>=0) L.slice(0,i+1).forEach(function(z){ if(upto.indexOf(z)<0) upto.push(z); }); }); }); R.on=true; return " "; });
+    var only=/\b(que de|que d|qu avec|uniquement|seulement|rien que|exclusivement|pur|pure|100 ?%)\b/.test(n);
+    var men=chIn(n).concat(upto).filter(function(c,i,a){ return a.indexOf(c)===i && R.excl.indexOf(c)<0; });
+    if(men.length){ R.on=true; if(only||upto.length) R.only=men; else R.any=men; }
+    EPSYN.forEach(function(x){ if(x[1].test(n) && R.eps.indexOf(x[0])<0 && !(x[0]==="HEC"&&/oral hec|hec.essec|hec.escp/.test(n)) && !(x[0]==="ESSEC"&&/hec.essec/.test(n))){ R.eps.push(x[0]); R.on=true; } });
+    var m; if((m=n.match(/\b(depuis|apres|a partir de)\s+(19|20)(\d\d)\b/))){ R.y0=+(m[2]+m[3]); R.on=true; }
+    if((m=n.match(/\bavant\s+(19|20)(\d\d)\b/))){ R.y1=+(m[1]+m[2]); R.on=true; }
+    if((m=n.match(/\bentre\s+(20\d\d)\s+et\s+(20\d\d)\b/))){ R.y0=+m[1]; R.y1=+m[2]; R.on=true; }
+    if(!R.y0 && !R.y1 && (m=n.match(/\b(20\d\d|19\d\d)\b/))){ R.y0=R.y1=+m[1]; R.on=true; }
+    if(/\brecents?\b/.test(n)){ R.y0=R.y0||2019; R.on=true; }
+    if(/tres difficile/.test(n)) R.diff="td"; else if(/\bdifficiles?\b|\bdur\b/.test(n)) R.diff="d"; else if(/\bfaciles?\b|\bsimples?\b/.test(n)) R.diff="f"; else if(/\bmoyens?\b/.test(n)) R.diff="m";
+    if(R.diff) R.on=true;
+    if(/\bcourts?\b|rapides?/.test(n)){ R.dur=60; R.on=true; }
+    return R;
+  }
+  function smartOk(it,R){
+    var tg=it.tg.filter(function(t){ return CH[t]; });
+    if(R.excl.length && tg.some(function(t){ return R.excl.indexOf(t)>=0; })) return false;
+    if(R.only && (!tg.length || !tg.every(function(t){ return R.only.indexOf(t)>=0; }))) return false;
+    if(R.any.length && !tg.some(function(t){ return R.any.indexOf(t)>=0; })) return false;
+    if(R.eps.length && R.eps.indexOf(it.ep)<0) return false;
+    if(R.y0 && it.y<R.y0) return false; if(R.y1 && it.y>R.y1) return false;
+    if(R.diff && it.di!==R.diff) return false;
+    if(R.dur && (it.tm||0)>R.dur) return false;
+    return true;
+  }
+  /* sujets entiers (concepteur + année) dont TOUTES les parties respectent la demande */
+  function smartSubjects(R){
+    var by={}; ITEMS.forEach(function(it){ if(it.k||it.ex) return; var k=it.ep+"|"+it.y; (by[k]=by[k]||[]).push(it); });
+    return Object.keys(by).filter(function(k){ var L=by[k]; return L.every(function(it){ return smartOk(it,R); }); })
+      .map(function(k){ var p=k.split("|"); return {ep:p[0], y:+p[1], n:by[k].length}; }).sort(function(a,b){ return b.y-a.y; });
+  }
+  function smartLabel(R){
+    var c=function(l){ return l.map(function(x){ return CH[x]?CH[x].n:x; }).join(", "); }, out=[];
+    if(R.only) out.push("uniquement : "+c(R.only)); if(R.any.length) out.push("avec : "+c(R.any)); if(R.excl.length) out.push("sans : "+c(R.excl));
+    if(R.eps.length) out.push(R.eps.map(function(e){ return EPS[e].n; }).join(", "));
+    if(R.y0&&R.y1&&R.y0===R.y1) out.push(String(R.y0)); else { if(R.y0) out.push("depuis "+R.y0); if(R.y1) out.push("jusqu'à "+R.y1); }
+    if(R.diff) out.push((DIFF[R.diff]||{}).n); if(R.dur) out.push("≤ 1 h");
+    return out;
+  }
   function search(q,f){
-    f=f||{}; var words=norm(q||"").split(/\s+/).filter(Boolean), focus=(f.chs&&f.chs.length)?f.chs:focusNow();
+    f=f||{}; var SM=f.raw?{on:false}:smart(q), words=SM.on?[]:norm(q||"").split(/\s+/).filter(Boolean), focus=(f.chs&&f.chs.length)?f.chs:(SM.only||SM.any&&SM.any.length?(SM.only||SM.any):focusNow());
     var kind=f.mode==="oral"?"o":f.mode==="ds"?"d":undefined;
     var L=ITEMS.filter(function(it){
       if(it.k!==kind) return false; if(it.ex&&!f.hp) return false;
@@ -210,11 +282,12 @@ var Ann = (function(){
       var stl=f.stat?(Array.isArray(f.stat)?f.stat:[f.stat]):[];
       if(stl.length){ var s=statusOf(it.id), r=S().it[it.id]; if(!stl.some(function(x){ return x==="fav"?(r&&r.f):x===s; })) return false; }
       if(words.length){ var h=IDX[it.id]; if(!words.every(function(w){ return h.indexOf(w)>=0; })) return false; }
+      if(SM.on && !smartOk(it,SM)) return false;
       return true;
     });
     var sc={}; L.forEach(function(it){ sc[it.id]=score(it,focus); });
     var by={score:function(a,b){ return sc[b.id]-sc[a.id]||b.y-a.y; },recent:function(a,b){ return b.y-a.y||a.ep.localeCompare(b.ep); },easy:function(a,b){ return ((DIFF[a.di]||{o:5}).o-(DIFF[b.di]||{o:5}).o)||sc[b.id]-sc[a.id]; },stars:function(a,b){ return (b.st||0)-(a.st||0)||sc[b.id]-sc[a.id]; },date:function(a,b){ return String(a.dsd||"").localeCompare(String(b.dsd||"")); }}[f.sort||"score"]||function(){ return 0; };
-    L.sort(by); return {L:L,sc:sc};
+    L.sort(by); return {L:L,sc:sc,smart:SM.on?{label:smartLabel(SM),subjects:(kind===undefined&&(SM.only||SM.excl.length))?smartSubjects(SM):null}:null};
   }
   /* suivi */
   function rec(id){ return S().it[id]||null; }
@@ -334,7 +407,7 @@ var Ann = (function(){
   function title(it){ if(it.k==="d") return "DS "+(it.sub||"")+", "+(it.dsn||""); if(it.k==="o") return EPS[it.ep].n+" "+it.y+", "+(it.sub||""); return EPS[it.ep].n+" "+it.y+(it.sub?" ("+it.sub+")":"")+(LBL[it.lb]?", "+LBL[it.lb].toLowerCase():""); }
   function dur(t){ if(!t) return ""; if(t<60) return t+" min"; var h=Math.floor(t/60), m=t%60; return h+" h"+(m?" "+(m<10?"0":"")+m:""); }
   return {load:load, ready:function(){ return !!D; }, on:function(f){ ls.push(f); }, items:function(){ return ITEMS; }, get:function(id){ return BY[id]; }, subj:function(sid){ return SUBJ[sid]||{}; }, oy:function(){ return OY; },
-    EPS:EPS, EP_ORDER:EP_ORDER, OEP_ORDER:OEP_ORDER, LBL:LBL, DIFF:DIFF, DOM:DOM, CHL:CHL, CH:CH, CH2:CH2, PROG:PROG,
+    smart:smart, EPS:EPS, EP_ORDER:EP_ORDER, OEP_ORDER:OEP_ORDER, LBL:LBL, DIFF:DIFF, DOM:DOM, CHL:CHL, CH:CH, CH2:CH2, PROG:PROG,
     chStatus:chStatus, focusNow:focusNow, defaultFocus:defaultFocus, feas:feas, feasText:feasText, score:score, doms:doms, recommend:recommend, search:search,
     statusOf:statusOf, rec:rec, patch:patch, setStatus:setStatus, addTime:addTime, weekStats:weekStats, progAt:progAt, title:title, dur:dur, state:S,
     EVENTS:EVENTS, WEEKS:WEEKS, ANTICIPER:ANTICIPER, PER:PER, per:per, hpList:hpList, hpLinks:hpLinks, subjects:function(){ return SUBJL; }, idx:function(id){ return IDX[id]||""; },
