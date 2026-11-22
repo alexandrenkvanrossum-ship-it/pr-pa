@@ -58,7 +58,8 @@ function taskFrom(p){
 
 /* ---------- coquille ---------- */
 var GRANGE_IC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="4.5" height="16" rx="1"/><rect x="9.5" y="4" width="4.5" height="16" rx="1"/><path d="M16 5.2l3.3-.9 3.2 15.2-3.3.8z"/></svg>';
-var NAV=[["home","Accueil",I.home],["agenda","Agenda",I.cal],["todo","To-Do",I.list],["matieres","Matières",I.grid],["echeances","Échéances",I.flag],["notes","Objectifs",I.chart],["grange","Grange",GRANGE_IC],["methodo","Méthodo",I.book]];
+var MEMO_IC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M14.5 3.5V8h4.5M8.5 12h7M8.5 15.5h7M8.5 8.5h3"/></svg>';
+var NAV=[["home","Accueil",I.home],["agenda","Agenda",I.cal],["todo","To-Do",I.list],["carnet","Notes",MEMO_IC],["matieres","Matières",I.grid],["echeances","Échéances",I.flag],["notes","Objectifs",I.chart],["grange","Grange",GRANGE_IC],["methodo","Méthodo",I.book]];
 function shell(){
   document.getElementById("root").innerHTML=
    '<div class="shell">'+
@@ -79,7 +80,7 @@ function setActive(){
     var on=b.getAttribute("data-go")===v && !b.getAttribute("data-p");
     if(S.view==="matiere" && b.getAttribute("data-p")===S.param) on=true;
     if(S.view==="matiere" && b.getAttribute("data-go")==="matieres" && b.closest(".side")) on=false;
-    if(["echeances","notes","methodo","todo","bjclasse","bjcolleurs","bjcolleur","grange"].indexOf(S.view)>=0 && b.closest(".tabbar") && b.getAttribute("data-go")==="plus") on=true;
+    if(["carnet","echeances","notes","methodo","todo","bjclasse","bjcolleurs","bjcolleur","grange"].indexOf(S.view)>=0 && b.closest(".tabbar") && b.getAttribute("data-go")==="plus") on=true;
     b.classList.toggle("on",on);
   });
 }
@@ -110,6 +111,7 @@ function render(){
     case "colles": html=vColles(); break;
     case "methodo": html=vMethodo(); break;
     case "plus": html=vPlus(); break;
+    case "carnet": html=vMemo(); break;
     case "grange": html=vGrange(); break;
     default: html=vHome();
   }
@@ -128,6 +130,7 @@ function morphTo(root,html,opts){
     getNodeKey:function(n){ return n.id || (n.getAttribute && n.getAttribute("data-key")) || undefined; },
     onBeforeElUpdated:function(from,to){
       if(from.isEqualNode(to)) return false;
+      if(from.getAttribute && from.getAttribute("data-keep")==="memo" && to.getAttribute("data-note")===from.getAttribute("data-note")) return false; /* feuille de note en cours d'écriture */
       if(from===document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName)) return false;
       if(from.tagName==="DETAILS" && !to.hasAttribute("data-keep")){ if(from.open) to.setAttribute("open",""); else to.removeAttribute("open"); }
       if(from.classList && from.classList.contains("page-enter")) to.classList.add("page-enter");
@@ -1603,7 +1606,7 @@ function resForm(label,bare){
 /* ---------- Plus (téléphone) ---------- */
 function vPlus(){
   var h=topbar("Plus")+'<h1 class="large-title">Plus</h1><p class="subtitle">Le reste de l\'app.</p><div class="stack">';
-  [["grange","Grange","Sujets, oraux, DS et meilleures copies",GRANGE_IC],["todo","To-Do","Toutes tes tâches",I.list],["echeances","Échéances","DST, colles, BJcolle",I.flag],["notes","Objectifs","Moyenne HEC, barres, où gagner le plus",I.chart],["methodo","Méthodo","Méthode par épreuve, ressentis, conseils",I.book]].forEach(function(x){
+  [["carnet","Notes","Tes notes et listes à cocher",MEMO_IC],["grange","Grange","Sujets, oraux, DS et meilleures copies",GRANGE_IC],["todo","To-Do","Toutes tes tâches",I.list],["echeances","Échéances","DST, colles, BJcolle",I.flag],["notes","Objectifs","Moyenne HEC, barres, où gagner le plus",I.chart],["methodo","Méthodo","Méthode par épreuve, ressentis, conseils",I.book]].forEach(function(x){
     h+='<button class="ext" data-go="'+x[0]+'" style="border:0;text-align:left"><div class="row" style="gap:14px;flex-wrap:nowrap"><span class="icon-btn" style="color:var(--blue)">'+x[3]+'</span><div><b>'+x[1]+'</b><span class="small muted">'+x[2]+'</span></div></div>'+I.right+'</button>';
   });
   return h+'</div>';
@@ -1751,6 +1754,12 @@ document.addEventListener("click",function(ev){
   if(a==="vaccopy"){ var txt=vacText(); (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){ toast("Liste copiée : colle-la à Claude pour organiser tes vacances."); },function(){ sheetText(txt); }); return; }
   if(a==="toggle"){ var t=s.tasks.find(function(x){return x.id===b.getAttribute("data-id");}); if(t){ t.done=!t.done; t.doneAt=t.done?new Date().toISOString():null; save(); render(); } return; }
   if(a==="del"){ s.tasks=s.tasks.filter(function(x){return x.id!==b.getAttribute("data-id");}); save(); render(); toast("Tâche supprimée."); return; }
+  if(a==="memoopen"){ if(typeof memoSaveNow==="function") memoSaveNow(); S.memoId=b.getAttribute("data-id"); S.memoDel=false; render(); return; }
+  if(a==="memonew"){ memoNew(); return; }
+  if(a==="memoback"){ memoSaveNow(); S.memoId=null; render(); return; }
+  if(a==="memopin"){ var mp=memoById(S.memoId); if(mp){ mp.pin=!mp.pin; save(); render(); } return; }
+  if(a==="memodel"){ if(!S.memoDel){ S.memoDel=true; b.classList.add("sure"); b.setAttribute("title","Toucher encore pour supprimer"); toast("Touche encore la corbeille pour supprimer cette note."); setTimeout(function(){ S.memoDel=false; b.classList.remove("sure"); },4000); return; }
+    S.memoDel=false; var did=S.memoId; st().memos=memos().filter(function(m){ return m.id!==did; }); S.memoId=null; save(); render(); toast("Note supprimée."); return; }
   if(a==="unhard"){ var th=s.tasks.find(function(x){ return x.id===b.getAttribute("data-id"); }); if(th){ th.hard=false; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Elle sera rattrapée sur tes prochaines séances."+placeToast(th)); } return; }
   if(a==="tfilter"){ S.todoFilter=b.getAttribute("data-f"); render(); return; }
   if(a==="csh-skip"){ s.cshSkip=(s.cshSkip||0)+1; save(); render(); return; }
@@ -1873,11 +1882,11 @@ closeSheet=function(){ _close(); layer.removeAttribute("data-slot"); layer.remov
 function start(){
   shell(); seed();
   setInterval(function(){ if(document.visibilityState==="visible" && (S.view==="home"||S.view==="agenda") && window.__prepaRefresh) window.__prepaRefresh(); },30000);
-  window.__prepaRefresh=function(){ var a=document.activeElement; if(layer.innerHTML || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return; render(); };
+  window.__prepaRefresh=function(){ var a=document.activeElement; if(layer.innerHTML || (a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable))) return; render(); };
   if(typeof Sync!=="undefined"){ var bjLoaded=false; Sync.on(function(stt,user){ if(user) setTimeout(yearSync,2000); var p=document.getElementById("sync-pill"); if(p) p.innerHTML=syncLabel(); if(user && !bjLoaded && typeof BJ!=="undefined"){ bjLoaded=true; BJ.load(); setInterval(function(){ if(document.visibilityState==="visible") BJ.load(); },10*60000); } }); Sync.init(); }
   if(typeof BJ!=="undefined") BJ.on(function(){ window.__prepaRefresh(); });
   if(typeof Colles!=="undefined") Colles.on(function(){ if(S.view==="colles"||(S.view==="matiere"&&S.param==="maths")) window.__prepaRefresh(); });
-  var h=(location.hash||"").replace("#",""); if(h){ var p=h.split("-"); if(["home","agenda","todo","matieres","matiere","echeances","notes","methodo","plus","bjclasse","bjcolleurs","bjcolleur","annales","colles","grange"].indexOf(p[0])>=0){ S.view=p[0]; S.param=p.length>1?decodeURIComponent(p.slice(1).join("-")):null; } }
+  var h=(location.hash||"").replace("#",""); if(h){ var p=h.split("-"); if(["home","agenda","todo","carnet","matieres","matiere","echeances","notes","methodo","plus","bjclasse","bjcolleurs","bjcolleur","annales","colles","grange"].indexOf(p[0])>=0){ S.view=p[0]; S.param=p.length>1?decodeURIComponent(p.slice(1).join("-")):null; } }
   render();
   if("serviceWorker" in navigator && location.protocol==="https:" && !window.claude){ try{ navigator.serviceWorker.register("sw.js").catch(function(){}); }catch(e){} }
 }
