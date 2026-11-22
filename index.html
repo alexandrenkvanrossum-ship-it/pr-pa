@@ -1102,7 +1102,7 @@ var Sync = (function(){
     m["state|slotDone"]=s.slotDone||{};
     m["state|meta"]={cshSkip:s.cshSkip||0,seeded:!!s.seeded};
     if(s.news) m["state|news"]=s.news;
-    ["files","mathsEx","mathsCours","mathsDone","mathsSkip","mathsCfg","quiz","quizOff","hgg","methEdits","agendaEdits","slotPins","slotBans","slotItems","memos","ann","colleSujets","trin","gapi","press","runs"].forEach(function(k){ if(s[k]) m["state|"+k]=s[k]; });
+    ["files","mathsEx","mathsCours","mathsDone","mathsSkip","mathsCfg","quiz","quizOff","hgg","methEdits","agendaEdits","slotPins","slotBans","slotItems","memos","examEdits","ann","colleSujets","trin","gapi","press","runs"].forEach(function(k){ if(s[k]) m["state|"+k]=s[k]; });
     /* analyses des sujets de colle : un document par sujet (pour ne pas renvoyer tout à chaque changement) */
     Object.keys(s.colleEx||{}).forEach(function(k){ m["colle|"+k]=s.colleEx[k]; });
     return m;
@@ -1974,7 +1974,10 @@ function dayEvents(dISO){
     });
     add({kind:"fixed",s:"12:30",e:"13:00",t:"Déjeuner",sub:"neutral"});
   }
-  pales.forEach(function(p){ add({kind:"exam",s:p.s,e:p.e,t:"DST · "+p.t,sub:p.sub}); });
+  /* échéances ajustées à la main (glisser dans l'agenda ou « Ajuster l'horaire ») : st().examEdits[clé] = {d,s,e,orig,…} ; l'app ne les déplace jamais d'elle-même */
+  var EX=(Store.get().examEdits)||{};
+  function exOv(k){ var o=EX[k]; return o? o : null; }
+  pales.forEach(function(p){ var k="pale:"+dISO+":"+p.t, o=exOv(k); if(o && o.d!==dISO) return; add({kind:"exam",s:o?o.s:p.s,e:o?o.e:p.e,t:"DST · "+p.t,sub:p.sub,xk:k,xorig:{s:p.s,e:p.e},edited:!!o}); });
   /* running de la semaine (30 min, fixé sur l'accueil) */
   var rr=(Store.get().runs||{})[iso(mondayOf(parseISO(dISO)))];
   if(rr&&rr.d===dISO&&rr.s&&!(typeof runFromAgenda==="function"&&runFromAgenda(iso(mondayOf(parseISO(dISO)))))) add({kind:"fixed",s:rr.s,e:fromMin(Math.min(toMin(rr.s)+30,23*60+59)),t:"Running 30 min"+(rr.done?" ✓":""),sub:"perso",run:true,id:"run"});
@@ -1996,21 +1999,25 @@ function dayEvents(dISO){
   }
   ev=applyAgendaEdits(ev,dISO,wd);
   // Colles BJcolle : bloquées de 10 min avant la préparation à la fin du passage ; le travail qui chevauche est raccourci
-  if(typeof BJ!=="undefined"){
-    BJ.mineOn(dISO).forEach(function(c){
-      var b=BJ.block(c);
-      function carve(cs,ce){ ev=ev.reduce(function(acc,w){
+  function carve(cs,ce){ ev=ev.reduce(function(acc,w){
         if(w.kind!=="work" || toMin(w.e)<=cs || toMin(w.s)>=ce){ acc.push(w); return acc; }
         if(toMin(w.s)<cs && cs-toMin(w.s)>=20){ var a={}; for(var k in w) a[k]=w[k]; a.e=fromMin(cs); a.id=w.id+"-a"; acc.push(a); }
         if(toMin(w.e)>ce && toMin(w.e)-ce>=20){ var z={}; for(var k2 in w) z[k2]=w[k2]; z.s=fromMin(ce); z.id=w.id+"-z"; acc.push(z); }
         return acc;
       },[]); }
-      carve(toMin(b.s),toMin(b.e));
+  if(typeof BJ!=="undefined"){
+    BJ.mineOn(dISO).forEach(function(c){
+      var b=BJ.block(c), o1=exOv("colle:"+c.id), o2=exOv("colleprep:"+c.id), b0={s:b.s,e:b.e}, p0=b.prep?{s:b.prep.s,e:b.prep.e}:null;
+      if(o2 && b.prep){ if(o2.d!==dISO) b.prep=null; else b.prep={s:o2.s,e:o2.e}; }
+      var gone=o1 && o1.d!==dISO; if(o1 && !gone){ b.s=o1.s; b.e=o1.e; }
+      if(!gone) carve(toMin(b.s),toMin(b.e));
       if(b.prep){ carve(toMin(b.prep.s),toMin(b.prep.e));
-        add({kind:"exam",s:b.prep.s,e:b.prep.e,t:"Préparation colle – "+c.discipline.replace(/ LV\d$/,"")+" (tirage anticipé, passage "+hLabel(c.debut)+")",sub:BJ.subOf(c),colle:c.id,prepColle:true,lieu:""}); }
-      add({kind:"exam",s:b.s,e:b.e,t:(BJ.isAumonier(c)?"Colle aumônier":BJ.isEntretien(c)?"Entretien de personnalité":"Colle – "+c.discipline.replace(/ LV\d$/,""))+(c.colleur?" ("+c.colleur+")":"")+(c.salle?" · "+c.salle:""),sub:BJ.subOf(c),colle:c.id,lieu:c.salle||""});
+        add({xk:"colleprep:"+c.id,xorig:p0,edited:!!o2,kind:"exam",s:b.prep.s,e:b.prep.e,t:"Préparation colle – "+c.discipline.replace(/ LV\d$/,"")+" (tirage anticipé, passage "+hLabel(c.debut)+")",sub:BJ.subOf(c),colle:c.id,prepColle:true,lieu:""}); }
+      if(!gone) add({xk:"colle:"+c.id,xorig:b0,edited:!!o1,kind:"exam",s:b.s,e:b.e,t:(BJ.isAumonier(c)?"Colle aumônier":BJ.isEntretien(c)?"Entretien de personnalité":"Colle – "+c.discipline.replace(/ LV\d$/,""))+(c.colleur?" ("+c.colleur+")":"")+(c.salle?" · "+c.salle:""),sub:BJ.subOf(c),colle:c.id,lieu:c.salle||""});
     });
   }
+  /* échéances déplacées ici depuis un autre jour */
+  Object.keys(EX).forEach(function(k){ var o=EX[k]; if(!o || o.d!==dISO || o.orig===dISO || !o.ev) return; var x={}; for(var q in o.ev) x[q]=o.ev[q]; x.s=o.s; x.e=o.e; x.xk=k; x.edited=true; x.id=undefined; carve(toMin(o.s),toMin(o.e)); add(x); });
   /* jour de colle de maths : tout le travail de l'après-midi avant la colle devient des maths (révision du programme) */
   if(typeof BJ!=="undefined"){
     var cm=BJ.mineOn(dISO).filter(function(c){ return BJ.subOf(c)==="maths" && !BJ.isAumonier(c); })[0];
@@ -2284,7 +2291,7 @@ var Plan = (function(){
   }
   function sig(){
     var s=Store.get();
-    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
+    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{})+JSON.stringify(s.examEdits||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
   }
   function get(){ var k=sig(); if(memo.k!==k){ memo.v=compute(); memo.k=k; } return memo.v; }
   function forSlot(dISO, ev){
@@ -2681,7 +2688,7 @@ function vAgenda(){
       var cls=subj(e.sub).cls+" "+(e.kind==="course"?"course":e.kind==="fixed"?"fixed":e.kind==="exam"?"exam":"");
       var road=e.kind==="work"?roadFor(e,x):[];
       var done=road.length?road.filter(function(r,ix){ return isDone(x,e,r,ix); }).length:0;
-      var mv=e.kind!=="course" && e.kind!=="exam";
+      var mv=e.kind!=="course" && (e.kind!=="exam" || !!e.xk);
       var pos=e._n>1?'left:calc('+(e._c/e._n*100)+'% + 2px);right:auto;width:calc('+(100/e._n)+'% - 4px);':'';
       h+='<button class="ev '+cls+(mv?" mv":"")+'" style="top:'+top+'px;height:'+ht+'px;'+pos+'" data-a="slot" data-d="'+x+'" data-id="'+esc(e.id)+'" data-s="'+e.s+'" data-e="'+e.e+'"'+(mv?' data-drag="1"':'')+'><b>'+esc(e.t)+'</b>'+(ht>34?'<span class="evt">'+hLabel(e.s)+'–'+hLabel(e.e)+(road.length?' · '+done+'/'+road.filter(function(r){return !r.pause;}).length:'')+'</span>':'')+(mv?'<i class="rz" aria-hidden="true"></i>':'')+'</button>';
     });
@@ -2709,7 +2716,7 @@ function openSlot(dISO,id){
   var e=dayEvents(dISO).concat(timedTasks(dISO)).find(function(x){ return x.id===id; }); if(!e) return;
   var s=subj(e.sub), road=e.kind==="work"||e.anki||e.actu?roadFor(e,dISO):[];
   var editable=!e.colle && !(e.kind==="exam");
-  var h='<div class="band '+s.cls+'"></div><div class="sheet-h"><div class="ttl"><div class="eyebrow">'+fmtLong(dISO)+' · '+hLabel(e.s)+'–'+hLabel(e.e)+(e.edited||e.added?' · modifié':'')+'</div><h2>'+esc(e.t)+'</h2></div>'+(e.taskId?'<button class="btn sm" data-a="edittask" data-id="'+e.taskId+'">Modifier</button>':editable?'<button class="btn sm" data-a="slotedit" data-d="'+dISO+'" data-id="'+esc(e.id)+'">Modifier</button><button class="icon-btn del-btn" data-a="slotdel" data-d="'+dISO+'" data-id="'+esc(e.id)+'" aria-label="Supprimer le créneau" title="Supprimer le créneau">'+I.trash+'</button>':'')+'<button class="icon-btn" data-a="close" aria-label="Fermer">'+I.close+'</button></div><div class="sheet-b">';
+  var h='<div class="band '+s.cls+'"></div><div class="sheet-h"><div class="ttl"><div class="eyebrow">'+fmtLong(dISO)+' · '+hLabel(e.s)+'–'+hLabel(e.e)+(e.edited||e.added?' · modifié':'')+'</div><h2>'+esc(e.t)+'</h2></div>'+(e.taskId?'<button class="btn sm" data-a="edittask" data-id="'+e.taskId+'">Modifier</button>':e.xk?'<button class="btn sm" data-a="examedit" data-d="'+dISO+'" data-id="'+esc(e.id)+'">Ajuster l\'horaire</button>':editable?'<button class="btn sm" data-a="slotedit" data-d="'+dISO+'" data-id="'+esc(e.id)+'">Modifier</button><button class="icon-btn del-btn" data-a="slotdel" data-d="'+dISO+'" data-id="'+esc(e.id)+'" aria-label="Supprimer le créneau" title="Supprimer le créneau">'+I.trash+'</button>':'')+'<button class="icon-btn" data-a="close" aria-label="Fermer">'+I.close+'</button></div><div class="sheet-b">';
   if(e.taskId){ h+='<p class="muted" style="margin:0">Rendez-vous ajouté depuis la to-do. Rappel prévu '+(st().tasks.find(function(t){return t.id===e.taskId;})||{}).remind+' min avant.</p>'; }
   else if(e.kind==="course"){ h+='<p class="muted" style="margin:0">Cours. Horaire imposé : l\'app ne le déplace jamais.</p>'; }
   else if(e.colle && typeof BJ!=="undefined"){ var cc=BJ.data().colles.find(function(x){ return x.id===e.colle; })||{}, bb=cc.debut?BJ.block(cc):{};
@@ -2979,6 +2986,8 @@ function toastAct(msg,acts){
 function slotOwner(dISO,id){ var A=st().agendaEdits||{}, wd=parseISO(dISO).getDay(), r=null; [dISO,"w"+wd].forEach(function(k){ var L=A[k]; if(L&&L.add) L.add.forEach(function(x){ if(x.id===id) r={x:x,k:k}; }); }); return r; }
 /* enregistre un déplacement ou un changement de durée (ce jour-là ; « Chaque semaine » dans la bulle pour le rendre permanent) */
 function moveSlot(d0,id,d1,s,e){
+  var xe=dayEvents(d0).find(function(x){ return x.id===id && x.xk; });
+  if(xe){ examMove(d0,xe,d1,fromMin(s),fromMin(e)); return; }
   var before=JSON.stringify({a:st().agendaEdits||{},t:st().tasks}), A=st().agendaEdits=st().agendaEdits||{}, weekly=null;
   var S1=fromMin(s), E1=fromMin(e);
   if(/^task-/.test(id)){ var tk=st().tasks.find(function(x){ return "task-"+x.id===id; }); if(tk){ tk.day=d1; tk.time=S1; tk.dur=e-s; } }
@@ -2999,6 +3008,23 @@ function moveSlot(d0,id,d1,s,e){
   var acts=[["Annuler",function(){ var o=JSON.parse(before); st().agendaEdits=o.a; st().tasks=o.t; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Modification annulée."); }]];
   if(weekly) acts.push(["Chaque semaine",function(){ var L=slotLayer("d",d0), W=slotLayer("w",d0); W.mod[weekly]=Object.assign({},W.mod[weekly]||{},L.mod[weekly]); delete L.mod[weekly]; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Appliqué chaque "+WD_NAMES[parseISO(d0).getDay()]+"."); }]);
   toastAct((d1!==d0?fmtDay(d1)+" · ":"")+hLabel(S1)+"–"+hLabel(E1),acts);
+}
+/* échéances (DST, colles) : seul Alexandre les ajuste ; l'app ne les déplace jamais d'elle-même */
+function examMove(d0,xe,d1,S1,E1,quiet){
+  var X=st().examEdits=st().examEdits||{}, before=JSON.stringify(X), prev=X[xe.xk]||{};
+  var snap={}; ["kind","t","sub","colle","prepColle","lieu"].forEach(function(k){ if(xe[k]!=null) snap[k]=xe[k]; });
+  X[xe.xk]={d:d1,s:S1,e:E1,orig:prev.orig||d0,ev:snap};
+  if(X[xe.xk].orig===d1 && xe.xorig && xe.xorig.s===S1 && xe.xorig.e===E1) delete X[xe.xk];
+  save(); if(typeof Plan!=="undefined") Plan.invalidate(); closeSheet(); render();
+  if(quiet) return;
+  toastAct((d1!==d0?fmtDay(d1)+" · ":"")+hLabel(S1)+"–"+hLabel(E1)+" (ajusté)",[["Annuler",function(){ st().examEdits=JSON.parse(before); save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Horaire rétabli."); }]]);
+}
+function examEditSheet(dISO,id){
+  var xe=dayEvents(dISO).find(function(x){ return x.id===id && x.xk; }); if(!xe) return;
+  formSheet({title:"Ajuster l'horaire", eyebrow:xe.t, cls:subj(xe.sub).cls, fields:[{k:"d",label:"Jour",type:"date",value:dISO},{k:"s",label:"Début",type:"time",value:xe.s},{k:"e",label:"Fin",type:"time",value:xe.e}],
+    save:function(v){ if(!v.s||!v.e||toMin(v.e)<=toMin(v.s)) return "La fin doit être après le début."; examMove(dISO,xe,v.d||dISO,v.s,v.e,true); },
+    reset:xe.edited?function(){ var X=st().examEdits||{}; delete X[xe.xk]; }:null, resetLabel:"Rétablir l'horaire d'origine",
+    toast:"Horaire ajusté." });
 }
 /* supprimer un créneau d'un geste (ce jour-là ; « Chaque semaine » ou « Annuler » dans la bulle) */
 function slotDel(d0,id){
@@ -4067,6 +4093,7 @@ document.addEventListener("click",function(ev){
   if(a==="memopin"){ var mp=memoById(S.memoId); if(mp){ mp.pin=!mp.pin; save(); render(); } return; }
   if(a==="memodel"){ if(!S.memoDel){ S.memoDel=true; b.classList.add("sure"); b.setAttribute("title","Toucher encore pour supprimer"); toast("Touche encore la corbeille pour supprimer cette note."); setTimeout(function(){ S.memoDel=false; b.classList.remove("sure"); },4000); return; }
     S.memoDel=false; var did=S.memoId; st().memos=memos().filter(function(m){ return m.id!==did; }); S.memoId=null; save(); render(); toast("Note supprimée."); return; }
+  if(a==="examedit"){ examEditSheet(b.getAttribute("data-d"),b.getAttribute("data-id")); return; }
   if(a==="unhard"){ var th=s.tasks.find(function(x){ return x.id===b.getAttribute("data-id"); }); if(th){ th.hard=false; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Elle sera rattrapée sur tes prochaines séances."+placeToast(th)); } return; }
   if(a==="tfilter"){ S.todoFilter=b.getAttribute("data-f"); render(); return; }
   if(a==="csh-skip"){ s.cshSkip=(s.cshSkip||0)+1; save(); render(); return; }

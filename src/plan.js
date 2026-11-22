@@ -170,7 +170,7 @@ var Plan = (function(){
   }
   function sig(){
     var s=Store.get();
-    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
+    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{})+JSON.stringify(s.examEdits||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
   }
   function get(){ var k=sig(); if(memo.k!==k){ memo.v=compute(); memo.k=k; } return memo.v; }
   function forSlot(dISO, ev){

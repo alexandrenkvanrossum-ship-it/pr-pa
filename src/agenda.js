@@ -44,7 +44,10 @@ function dayEvents(dISO){
     });
     add({kind:"fixed",s:"12:30",e:"13:00",t:"Déjeuner",sub:"neutral"});
   }
-  pales.forEach(function(p){ add({kind:"exam",s:p.s,e:p.e,t:"DST · "+p.t,sub:p.sub}); });
+  /* échéances ajustées à la main (glisser dans l'agenda ou « Ajuster l'horaire ») : st().examEdits[clé] = {d,s,e,orig,…} ; l'app ne les déplace jamais d'elle-même */
+  var EX=(Store.get().examEdits)||{};
+  function exOv(k){ var o=EX[k]; return o? o : null; }
+  pales.forEach(function(p){ var k="pale:"+dISO+":"+p.t, o=exOv(k); if(o && o.d!==dISO) return; add({kind:"exam",s:o?o.s:p.s,e:o?o.e:p.e,t:"DST · "+p.t,sub:p.sub,xk:k,xorig:{s:p.s,e:p.e},edited:!!o}); });
   /* running de la semaine (30 min, fixé sur l'accueil) */
   var rr=(Store.get().runs||{})[iso(mondayOf(parseISO(dISO)))];
   if(rr&&rr.d===dISO&&rr.s&&!(typeof runFromAgenda==="function"&&runFromAgenda(iso(mondayOf(parseISO(dISO)))))) add({kind:"fixed",s:rr.s,e:fromMin(Math.min(toMin(rr.s)+30,23*60+59)),t:"Running 30 min"+(rr.done?" ✓":""),sub:"perso",run:true,id:"run"});
@@ -66,21 +69,25 @@ function dayEvents(dISO){
   }
   ev=applyAgendaEdits(ev,dISO,wd);
   // Colles BJcolle : bloquées de 10 min avant la préparation à la fin du passage ; le travail qui chevauche est raccourci
-  if(typeof BJ!=="undefined"){
-    BJ.mineOn(dISO).forEach(function(c){
-      var b=BJ.block(c);
-      function carve(cs,ce){ ev=ev.reduce(function(acc,w){
+  function carve(cs,ce){ ev=ev.reduce(function(acc,w){
         if(w.kind!=="work" || toMin(w.e)<=cs || toMin(w.s)>=ce){ acc.push(w); return acc; }
         if(toMin(w.s)<cs && cs-toMin(w.s)>=20){ var a={}; for(var k in w) a[k]=w[k]; a.e=fromMin(cs); a.id=w.id+"-a"; acc.push(a); }
         if(toMin(w.e)>ce && toMin(w.e)-ce>=20){ var z={}; for(var k2 in w) z[k2]=w[k2]; z.s=fromMin(ce); z.id=w.id+"-z"; acc.push(z); }
         return acc;
       },[]); }
-      carve(toMin(b.s),toMin(b.e));
+  if(typeof BJ!=="undefined"){
+    BJ.mineOn(dISO).forEach(function(c){
+      var b=BJ.block(c), o1=exOv("colle:"+c.id), o2=exOv("colleprep:"+c.id), b0={s:b.s,e:b.e}, p0=b.prep?{s:b.prep.s,e:b.prep.e}:null;
+      if(o2 && b.prep){ if(o2.d!==dISO) b.prep=null; else b.prep={s:o2.s,e:o2.e}; }
+      var gone=o1 && o1.d!==dISO; if(o1 && !gone){ b.s=o1.s; b.e=o1.e; }
+      if(!gone) carve(toMin(b.s),toMin(b.e));
       if(b.prep){ carve(toMin(b.prep.s),toMin(b.prep.e));
-        add({kind:"exam",s:b.prep.s,e:b.prep.e,t:"Préparation colle – "+c.discipline.replace(/ LV\d$/,"")+" (tirage anticipé, passage "+hLabel(c.debut)+")",sub:BJ.subOf(c),colle:c.id,prepColle:true,lieu:""}); }
-      add({kind:"exam",s:b.s,e:b.e,t:(BJ.isAumonier(c)?"Colle aumônier":BJ.isEntretien(c)?"Entretien de personnalité":"Colle – "+c.discipline.replace(/ LV\d$/,""))+(c.colleur?" ("+c.colleur+")":"")+(c.salle?" · "+c.salle:""),sub:BJ.subOf(c),colle:c.id,lieu:c.salle||""});
+        add({xk:"colleprep:"+c.id,xorig:p0,edited:!!o2,kind:"exam",s:b.prep.s,e:b.prep.e,t:"Préparation colle – "+c.discipline.replace(/ LV\d$/,"")+" (tirage anticipé, passage "+hLabel(c.debut)+")",sub:BJ.subOf(c),colle:c.id,prepColle:true,lieu:""}); }
+      if(!gone) add({xk:"colle:"+c.id,xorig:b0,edited:!!o1,kind:"exam",s:b.s,e:b.e,t:(BJ.isAumonier(c)?"Colle aumônier":BJ.isEntretien(c)?"Entretien de personnalité":"Colle – "+c.discipline.replace(/ LV\d$/,""))+(c.colleur?" ("+c.colleur+")":"")+(c.salle?" · "+c.salle:""),sub:BJ.subOf(c),colle:c.id,lieu:c.salle||""});
     });
   }
+  /* échéances déplacées ici depuis un autre jour */
+  Object.keys(EX).forEach(function(k){ var o=EX[k]; if(!o || o.d!==dISO || o.orig===dISO || !o.ev) return; var x={}; for(var q in o.ev) x[q]=o.ev[q]; x.s=o.s; x.e=o.e; x.xk=k; x.edited=true; x.id=undefined; carve(toMin(o.s),toMin(o.e)); add(x); });
   /* jour de colle de maths : tout le travail de l'après-midi avant la colle devient des maths (révision du programme) */
   if(typeof BJ!=="undefined"){
     var cm=BJ.mineOn(dISO).filter(function(c){ return BJ.subOf(c)==="maths" && !BJ.isAumonier(c); })[0];

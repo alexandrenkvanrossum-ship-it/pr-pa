@@ -374,7 +374,7 @@ function vAgenda(){
       var cls=subj(e.sub).cls+" "+(e.kind==="course"?"course":e.kind==="fixed"?"fixed":e.kind==="exam"?"exam":"");
       var road=e.kind==="work"?roadFor(e,x):[];
       var done=road.length?road.filter(function(r,ix){ return isDone(x,e,r,ix); }).length:0;
-      var mv=e.kind!=="course" && e.kind!=="exam";
+      var mv=e.kind!=="course" && (e.kind!=="exam" || !!e.xk);
       var pos=e._n>1?'left:calc('+(e._c/e._n*100)+'% + 2px);right:auto;width:calc('+(100/e._n)+'% - 4px);':'';
       h+='<button class="ev '+cls+(mv?" mv":"")+'" style="top:'+top+'px;height:'+ht+'px;'+pos+'" data-a="slot" data-d="'+x+'" data-id="'+esc(e.id)+'" data-s="'+e.s+'" data-e="'+e.e+'"'+(mv?' data-drag="1"':'')+'><b>'+esc(e.t)+'</b>'+(ht>34?'<span class="evt">'+hLabel(e.s)+'–'+hLabel(e.e)+(road.length?' · '+done+'/'+road.filter(function(r){return !r.pause;}).length:'')+'</span>':'')+(mv?'<i class="rz" aria-hidden="true"></i>':'')+'</button>';
     });
@@ -402,7 +402,7 @@ function openSlot(dISO,id){
   var e=dayEvents(dISO).concat(timedTasks(dISO)).find(function(x){ return x.id===id; }); if(!e) return;
   var s=subj(e.sub), road=e.kind==="work"||e.anki||e.actu?roadFor(e,dISO):[];
   var editable=!e.colle && !(e.kind==="exam");
-  var h='<div class="band '+s.cls+'"></div><div class="sheet-h"><div class="ttl"><div class="eyebrow">'+fmtLong(dISO)+' · '+hLabel(e.s)+'–'+hLabel(e.e)+(e.edited||e.added?' · modifié':'')+'</div><h2>'+esc(e.t)+'</h2></div>'+(e.taskId?'<button class="btn sm" data-a="edittask" data-id="'+e.taskId+'">Modifier</button>':editable?'<button class="btn sm" data-a="slotedit" data-d="'+dISO+'" data-id="'+esc(e.id)+'">Modifier</button><button class="icon-btn del-btn" data-a="slotdel" data-d="'+dISO+'" data-id="'+esc(e.id)+'" aria-label="Supprimer le créneau" title="Supprimer le créneau">'+I.trash+'</button>':'')+'<button class="icon-btn" data-a="close" aria-label="Fermer">'+I.close+'</button></div><div class="sheet-b">';
+  var h='<div class="band '+s.cls+'"></div><div class="sheet-h"><div class="ttl"><div class="eyebrow">'+fmtLong(dISO)+' · '+hLabel(e.s)+'–'+hLabel(e.e)+(e.edited||e.added?' · modifié':'')+'</div><h2>'+esc(e.t)+'</h2></div>'+(e.taskId?'<button class="btn sm" data-a="edittask" data-id="'+e.taskId+'">Modifier</button>':e.xk?'<button class="btn sm" data-a="examedit" data-d="'+dISO+'" data-id="'+esc(e.id)+'">Ajuster l\'horaire</button>':editable?'<button class="btn sm" data-a="slotedit" data-d="'+dISO+'" data-id="'+esc(e.id)+'">Modifier</button><button class="icon-btn del-btn" data-a="slotdel" data-d="'+dISO+'" data-id="'+esc(e.id)+'" aria-label="Supprimer le créneau" title="Supprimer le créneau">'+I.trash+'</button>':'')+'<button class="icon-btn" data-a="close" aria-label="Fermer">'+I.close+'</button></div><div class="sheet-b">';
   if(e.taskId){ h+='<p class="muted" style="margin:0">Rendez-vous ajouté depuis la to-do. Rappel prévu '+(st().tasks.find(function(t){return t.id===e.taskId;})||{}).remind+' min avant.</p>'; }
   else if(e.kind==="course"){ h+='<p class="muted" style="margin:0">Cours. Horaire imposé : l\'app ne le déplace jamais.</p>'; }
   else if(e.colle && typeof BJ!=="undefined"){ var cc=BJ.data().colles.find(function(x){ return x.id===e.colle; })||{}, bb=cc.debut?BJ.block(cc):{};
@@ -672,6 +672,8 @@ function toastAct(msg,acts){
 function slotOwner(dISO,id){ var A=st().agendaEdits||{}, wd=parseISO(dISO).getDay(), r=null; [dISO,"w"+wd].forEach(function(k){ var L=A[k]; if(L&&L.add) L.add.forEach(function(x){ if(x.id===id) r={x:x,k:k}; }); }); return r; }
 /* enregistre un déplacement ou un changement de durée (ce jour-là ; « Chaque semaine » dans la bulle pour le rendre permanent) */
 function moveSlot(d0,id,d1,s,e){
+  var xe=dayEvents(d0).find(function(x){ return x.id===id && x.xk; });
+  if(xe){ examMove(d0,xe,d1,fromMin(s),fromMin(e)); return; }
   var before=JSON.stringify({a:st().agendaEdits||{},t:st().tasks}), A=st().agendaEdits=st().agendaEdits||{}, weekly=null;
   var S1=fromMin(s), E1=fromMin(e);
   if(/^task-/.test(id)){ var tk=st().tasks.find(function(x){ return "task-"+x.id===id; }); if(tk){ tk.day=d1; tk.time=S1; tk.dur=e-s; } }
@@ -692,6 +694,23 @@ function moveSlot(d0,id,d1,s,e){
   var acts=[["Annuler",function(){ var o=JSON.parse(before); st().agendaEdits=o.a; st().tasks=o.t; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Modification annulée."); }]];
   if(weekly) acts.push(["Chaque semaine",function(){ var L=slotLayer("d",d0), W=slotLayer("w",d0); W.mod[weekly]=Object.assign({},W.mod[weekly]||{},L.mod[weekly]); delete L.mod[weekly]; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Appliqué chaque "+WD_NAMES[parseISO(d0).getDay()]+"."); }]);
   toastAct((d1!==d0?fmtDay(d1)+" · ":"")+hLabel(S1)+"–"+hLabel(E1),acts);
+}
+/* échéances (DST, colles) : seul Alexandre les ajuste ; l'app ne les déplace jamais d'elle-même */
+function examMove(d0,xe,d1,S1,E1,quiet){
+  var X=st().examEdits=st().examEdits||{}, before=JSON.stringify(X), prev=X[xe.xk]||{};
+  var snap={}; ["kind","t","sub","colle","prepColle","lieu"].forEach(function(k){ if(xe[k]!=null) snap[k]=xe[k]; });
+  X[xe.xk]={d:d1,s:S1,e:E1,orig:prev.orig||d0,ev:snap};
+  if(X[xe.xk].orig===d1 && xe.xorig && xe.xorig.s===S1 && xe.xorig.e===E1) delete X[xe.xk];
+  save(); if(typeof Plan!=="undefined") Plan.invalidate(); closeSheet(); render();
+  if(quiet) return;
+  toastAct((d1!==d0?fmtDay(d1)+" · ":"")+hLabel(S1)+"–"+hLabel(E1)+" (ajusté)",[["Annuler",function(){ st().examEdits=JSON.parse(before); save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Horaire rétabli."); }]]);
+}
+function examEditSheet(dISO,id){
+  var xe=dayEvents(dISO).find(function(x){ return x.id===id && x.xk; }); if(!xe) return;
+  formSheet({title:"Ajuster l'horaire", eyebrow:xe.t, cls:subj(xe.sub).cls, fields:[{k:"d",label:"Jour",type:"date",value:dISO},{k:"s",label:"Début",type:"time",value:xe.s},{k:"e",label:"Fin",type:"time",value:xe.e}],
+    save:function(v){ if(!v.s||!v.e||toMin(v.e)<=toMin(v.s)) return "La fin doit être après le début."; examMove(dISO,xe,v.d||dISO,v.s,v.e,true); },
+    reset:xe.edited?function(){ var X=st().examEdits||{}; delete X[xe.xk]; }:null, resetLabel:"Rétablir l'horaire d'origine",
+    toast:"Horaire ajusté." });
 }
 /* supprimer un créneau d'un geste (ce jour-là ; « Chaque semaine » ou « Annuler » dans la bulle) */
 function slotDel(d0,id){
@@ -1760,6 +1779,7 @@ document.addEventListener("click",function(ev){
   if(a==="memopin"){ var mp=memoById(S.memoId); if(mp){ mp.pin=!mp.pin; save(); render(); } return; }
   if(a==="memodel"){ if(!S.memoDel){ S.memoDel=true; b.classList.add("sure"); b.setAttribute("title","Toucher encore pour supprimer"); toast("Touche encore la corbeille pour supprimer cette note."); setTimeout(function(){ S.memoDel=false; b.classList.remove("sure"); },4000); return; }
     S.memoDel=false; var did=S.memoId; st().memos=memos().filter(function(m){ return m.id!==did; }); S.memoId=null; save(); render(); toast("Note supprimée."); return; }
+  if(a==="examedit"){ examEditSheet(b.getAttribute("data-d"),b.getAttribute("data-id")); return; }
   if(a==="unhard"){ var th=s.tasks.find(function(x){ return x.id===b.getAttribute("data-id"); }); if(th){ th.hard=false; save(); if(typeof Plan!=="undefined") Plan.invalidate(); render(); toast("Elle sera rattrapée sur tes prochaines séances."+placeToast(th)); } return; }
   if(a==="tfilter"){ S.todoFilter=b.getAttribute("data-f"); render(); return; }
   if(a==="csh-skip"){ s.cshSkip=(s.cshSkip||0)+1; save(); render(); return; }
