@@ -18,6 +18,13 @@ var Files = (function(){
       S().files[id]=f; Store.save(); return f;
     });
   }
+  var BUSY=/503|high demand|overload|surcharg|satur|429|quota|UNAVAILABLE|546|WORKER|ressources|trop lent|timed? ?out|Failed to fetch|NetworkError/i, timers={};
+  function schedule(id){ var f=S().files[id]; if(!f||f.status!=="retry"||timers[id]) return; var ms=Math.max(1000,new Date(f.retryAt).getTime()-Date.now());
+    timers[id]=setTimeout(function(){ delete timers[id]; var g=S().files[id]; if(g && g.status==="retry" && sb()) analyze(id).then(function(){ if(window.__toast) window.__toast("Analyse terminée : "+g.name); if(typeof Plan!=="undefined") Plan.invalidate(); if(window.__prepaRefresh) window.__prepaRefresh(); },function(){}); },ms); }
+  /* au démarrage : reprendre les analyses en attente de nouvel essai */
+  setTimeout(function(){ var s=S(); Object.keys(s.files).forEach(function(k){ var f=s.files[k];
+    if(f.status==="err" && BUSY.test(f.err||"") && (f.tries||0)<5){ f.status="retry"; f.tries=(f.tries||0)+1; f.retryAt=new Date(Date.now()+60000).toISOString(); f.err=""; }
+    if(f.status==="retry") schedule(k); }); Store.save(); emit(); },3000);
   function analysable(f){ return f && f.sub==="maths" && ["cours","td","exos","dm"].indexOf(f.kind)>=0; }
   /* Recueil des TD de l'autre classe pour toute l'année (kind « tdannee ») : rien n'est affiché d'avance.
      À chaque nouveau chapitre en cours, une « tranche » (TD virtuel) est créée avec les seuls exercices de ce chapitre. */
@@ -40,6 +47,7 @@ var Files = (function(){
     if(f.kind==="corrige"){ return f.pair? analyze(f.pair,onStep) : Promise.resolve(); }
     if(!analysable(f)) return Promise.resolve();
     if(running[id]) return running[id];
+    if(timers[id]){ clearTimeout(timers[id]); delete timers[id]; }
     f.status="analyse"; f.err=""; Store.save(); emit();
     var p;
     if(f.kind==="cours"){
@@ -64,8 +72,11 @@ var Files = (function(){
         if(f.kind==="dm") dmTask(f);
       });
     }
-    running[id]=p.then(function(){ f.status="ok"; f.progress=100; Store.save(); delete running[id]; emit(); return f; },
-      function(e){ f.status="err"; f.err=String(e&&e.message||e).slice(0,300); Store.save(); delete running[id]; emit(); throw e; });
+    running[id]=p.then(function(){ f.status="ok"; f.progress=100; f.tries=0; delete f.retryAt; Store.save(); delete running[id]; emit(); return f; },
+      function(e){ var msg=String(e&&e.message||e);
+        /* Gemini saturé (503, 429, surcharge, coupure) : nouvel essai automatique plus tard, jusqu'à 5 fois (2, 5, 15, 30, 60 min) */
+        if(BUSY.test(msg) && (f.tries||0)<5){ var w=[2,5,15,30,60][f.tries||0]; f.tries=(f.tries||0)+1; f.status="retry"; f.retryAt=new Date(Date.now()+w*60000).toISOString(); f.err=""; Store.save(); delete running[id]; emit(); schedule(id); throw new Error("Gemini est saturé : nouvel essai automatique dans "+w+" min."); }
+        f.status="err"; f.err=msg.slice(0,300); Store.save(); delete running[id]; emit(); throw e; });
     return running[id];
   }
   /* DM : une tâche « DM » (découpée jeudi, vendredi, dimanche), durée = somme des exercices */

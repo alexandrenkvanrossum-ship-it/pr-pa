@@ -912,6 +912,7 @@ function yearSync(){
 function nextMonday(){ var d=today(), k=(8-d.getDay())%7||7; return iso(addDays(d,k)); }
 function fileStatus(f){
   if(f.status==="analyse" && (Files.busy(f.id) || Date.now()-new Date(f.at)<5*60000)) return '<span class="meta">analyse en cours'+(f.progress&&f.progress<100?" · "+f.progress+" %":"")+'…</span>';
+  if(f.status==="retry"){ var ra=new Date(f.retryAt); return '<span class="meta">Gemini saturé · nouvel essai automatique à '+pad(ra.getHours())+'h'+pad(ra.getMinutes())+' ('+f.tries+'/5)</span> <button class="link-btn" data-a="freanalyse" data-id="'+f.id+'">Réessayer maintenant</button>'; }
   if(f.status==="err"||f.status==="analyse") return '<span class="meta late">analyse échouée</span> <button class="link-btn" data-a="freanalyse" data-id="'+f.id+'">Réessayer</button>'+(f.err?'<div class="small faint">'+esc(f.err)+'</div>':'');
   if(f.status==="ok" && f.kind==="cours") return '<span class="meta">'+plural(f.n||0,"énoncé")+' relevé'+((f.n||0)>1?"s":"")+'</span>';
   if(f.status==="ok") return '<span class="meta">'+plural(f.n||0,"exercice")+(f.corrige?" · temps estimé avec le corrigé":" · sans corrigé")+'</span>';
