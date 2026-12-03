@@ -14,9 +14,11 @@ var Ann = (function(){
     ESSEC:{s:"ESSEC ≤ 2018",n:"ESSEC",m:"S",c:"yellow",full:"Maths I ESSEC (2000 à 2018)"},
     OH:{s:"Oral HEC",n:"Oral HEC",m:"OH",c:"blue",full:"Oral de maths HEC"},
     OE:{s:"Oral ESCP",n:"Oral ESCP",m:"OE",c:"purple",full:"Oral de maths ESCP"},
-    DS:{s:"DS Ginette",n:"DS Ginette",m:"G",c:"gray",full:"Devoirs de Ginette"}
+    DS:{s:"DS Ginette",n:"DS Ginette",m:"G",c:"gray",full:"Devoirs de Ginette"},
+    ESCPW:{s:"ESCP ≤ 2005",n:"ESCP écrit",m:"EP",c:"purple",full:"Maths ESCP écrit (1996 à 2005)"},
+    ESSEC2:{s:"ESSEC II ≤ 2005",n:"ESSEC II",m:"S2",c:"yellow",full:"Maths II ESSEC (1996 à 2005), très probas"}
   };
-  var EP_ORDER=["EML","EDHEC","ECRI","HE","M2","HEC","ESSEC"], OEP_ORDER=["OH","OE"];
+  var EP_ORDER=["EML","EDHEC","ECRI","HE","M2","HEC","ESSEC","ESSEC2","ESCPW"], OEP_ORDER=["OH","OE"];
   var LBL={e1:"Exercice 1",e2:"Exercice 2",e3:"Exercice 3",p:"Problème",p1:"Problème 1",p2:"Problème 2",p3:"Problème 3",p4:"Problème 4",s:"Sujet complet",ex:"Exercice principal",qsp:"Question sans préparation",sj:"Exercice",ds:"Devoir"};
   var DIFF={f:{n:"Facile",c:"green",o:1},m:{n:"Moyen",c:"orange",o:2},d:{n:"Difficile",c:"red",o:3},td:{n:"Très difficile",c:"purple",o:4}};
   var DOM={A:{n:"Analyse",g:"∫"},L:{n:"Algèbre",g:"λ"},P:{n:"Probabilités",g:"Ω"}};
@@ -103,8 +105,8 @@ var Ann = (function(){
   var PER={ecg:"ECG 2023 à 2026",ecs2:"ECS 2014 à 2022",ecs1:"ECS 2000 à 2013"};
   function per(y){ return y>=2023?"ecg":(y>=2014?"ecs2":"ecs1"); }
   var LAL={e1:"ex1 ex 1 exo 1",e2:"ex2 ex 2 exo 2",e3:"ex3 ex 3 exo 3",p:"pb probleme",p1:"pb1 pb 1 probleme 1",p2:"pb2 pb 2 probleme 2",p3:"pb3",p4:"pb4",s:"sujet complet",ex:"exercice principal oral",qsp:"qsp question sans preparation",sj:"sujet oral",ds:"ds dst devoir"};
-  var AL={EML:"em lyon emlyon eml",EDHEC:"edhec",ECRI:"ecricome",HE:"hec essec maths 1 maths i parisienne parisiennes",M2:"hec escp maths 2 maths ii parisienne parisiennes",HEC:"hec maths 1 maths i parisienne",ESSEC:"essec maths 1 maths i parisienne",OH:"oral hec qsp question sans preparation",OE:"oral escp qsp question sans preparation",DS:"ds dst devoir concours blanc ginette sainte genevieve besbes"};
-  var PAGE={EML:"toutes-les-annales-emlyon-maths-approfondies/",EDHEC:"toutes-les-annales-edhec-maths-approfondies/",ECRI:"toutes-les-annales-ecricome-maths-approfondies/",HE:"toutes-les-annales-emlyon-maths-i-hec-essec/",M2:"toutes-les-annales-maths-ii-approfondies/",HEC:"toutes-les-annales-maths-hec-2000-2018/",ESSEC:"toutes-les-annales-maths-essec-2000-2018/",OH:"annales-oraux-maths-hec-approfondies/",OE:"annales-oraux-maths-escp-approfondies/"};
+  var AL={EML:"em lyon emlyon eml",EDHEC:"edhec",ECRI:"ecricome",HE:"hec essec maths 1 maths i parisienne parisiennes",M2:"hec escp maths 2 maths ii parisienne parisiennes",HEC:"hec maths 1 maths i parisienne",ESSEC:"essec maths 1 maths i parisienne",OH:"oral hec qsp question sans preparation",OE:"oral escp qsp question sans preparation",ESCPW:"escp ecrit maths escp",ESSEC2:"essec maths 2 maths ii essec 2 parisienne",DS:"ds dst devoir concours blanc ginette sainte genevieve besbes"};
+  var PAGE={EML:"toutes-les-annales-emlyon-maths-approfondies/",EDHEC:"toutes-les-annales-edhec-maths-approfondies/",ECRI:"toutes-les-annales-ecricome-maths-approfondies/",HE:"toutes-les-annales-emlyon-maths-i-hec-essec/",M2:"toutes-les-annales-maths-ii-approfondies/",HEC:"toutes-les-annales-maths-hec-2000-2018/",ESSEC:"toutes-les-annales-maths-essec-2000-2018/",OH:"annales-oraux-maths-hec-approfondies/",OE:"annales-oraux-maths-escp-approfondies/",ESCPW:"annales-historiques-de-maths-escp-1978-2005/",ESSEC2:"annales-historiques-de-maths-ii-essec-s-1978-2005/"};
   Object.keys(PAGE).forEach(function(k){ EPS[k].page="https://major-prepa.com/mathematiques/"+PAGE[k]; });
   function hpList(it){ return Array.isArray(it.hp)?it.hp.map(function(h){ return h.n; }):(it.hp?String(it.hp).split(/,(?![^()]*\))/).map(function(x){ return x.trim(); }).filter(Boolean):[]); }
   function hpLinks(it){ return Array.isArray(it.hp)?it.hp:hpList(it).map(function(n){ return {n:n,u:""}; }); }
@@ -112,7 +114,31 @@ var Ann = (function(){
   var D=null, ITEMS=[], BY={}, SUBJ={}, SUBJL=[], OY=[], IDX={}, loading=null, ls=[];
   var CACHE="prepa-annales", PATH=function(){ return Sync.user().id+"/annales/annales.json"; };
   function emit(){ ls.forEach(function(f){ try{ f(); }catch(e){} }); }
+  /* compléments : oraux ESCP 2014-2019 (absents de la base), écrits ESCP et ESSEC II 1996-2005,
+     et chapitre « v.a. discrètes (2e année) » pour les exercices de couples, sommes, covariance */
+  var C4RX=/couple|covariance|correlation|independan|somme de v|sommes de v|loi conjointe|loi du couple|vecteur aleatoire|vecteurs aleatoires|min ?\(|max ?\(|minimum|maximum|loi de la somme|stabilite/;
+  function extend(o){
+    if(o.__ext) return o; o.__ext=1;
+    var X=window.ANN_EXTRA; o.items=o.items||[]; o.subjects=o.subjects||[];
+    var have={}; o.items.forEach(function(it){ have[it.id]=1; }); var hs={}; o.subjects.forEach(function(s){ hs[s.sid]=1; });
+    var dmOf=function(tg){ var d=""; if(tg.some(function(t){ return /^(A1|A2|A3|C0|C7|C8)$/.test(t); })) d+="A"; if(tg.some(function(t){ return /^(L1|C2|C3)$/.test(t); })) d+="L"; if(tg.some(function(t){ return /^(C5|C6)$/.test(t); })) d+="B"; if(tg.some(function(t){ return /^(P1|C1|C4|C9|C10)$/.test(t); })) d+="P"; return d||"A"; };
+    var lvOf=function(tg){ return tg.some(function(t){ return /^C/.test(t); })?2:1; };
+    if(X){
+      (X.oe||[]).forEach(function(r){ var y=r[0], n=r[1], id="OE-"+y+"-"+n; if(have[id]) return; var tg=r[3].split(" ").filter(Boolean);
+        o.items.push({id:id,sid:id,ep:"OE",y:y,sub:"exercice "+n,lb:"sj",dm:dmOf(tg),th:r[4],no:"Exercice "+n+" des annales officielles (énoncé et corrigé du jury, p. "+r[2]+")",tg:tg,lv:lvOf(tg),k:"o",tm:30,xt:1});
+        if(!hs[id]) o.subjects.push({ep:"OE",y:y,sid:id,su:X.base+X.oeFiles[y]+"#page="+r[2]}); });
+      (X.w||[]).forEach(function(r){ var ep=r[0], y=r[1], sid=ep+"-"+y, id=sid+"-p"; if(have[id]) return; var tg=r[4].split(" ").filter(Boolean);
+        o.items.push({id:id,sid:sid,ep:ep,y:y,lb:"p",dm:dmOf(tg),th:r[5],no:r[6]||"",tg:tg,lv:lvOf(tg),tm:240,xt:1});
+        if(!hs[sid]) o.subjects.push({ep:ep,y:y,sid:sid,su:X.base+"2024/03/"+r[2],co:r[3]?X.base+"2024/03/"+r[3]:""}); });
+    }
+    o.items.forEach(function(it){ var tg=it.tg||[]; if(tg.indexOf("C4")>=0||it.xt) return;
+      if(!tg.some(function(t){ return t==="P1"||t==="C1"; })&&!/P/.test(it.dm||"")) return;
+      if(C4RX.test(norm((it.th||"")+" "+(it.no||"")+" "+(it.nt||"")))){ it.tg=tg.concat(["C4"]); }
+    });
+    return o;
+  }
   function setData(o){
+    extend(o);
     D=o; ITEMS=o.items||[]; OY=o.oy||[]; BY={}; SUBJ={}; SUBJL=o.subjects||[];
     SUBJL.forEach(function(s){ SUBJ[s.sid]=s; });
     ITEMS.forEach(function(it){ BY[it.id]=it; it.tg=it.tg||[]; it.hp=hpLinks(it); var e=EPS[it.ep]||{};
@@ -211,7 +237,7 @@ var Ann = (function(){
     ["A3",/integration|integrales?(?! generalisee)/],["P1",/probabilites? discretes?|denombrement/]
   ];
   var DOMCH={L:["L1","C2","C3","C5","C6"],A:["A1","A2","A3","C0","C7","C8"],P:["P1","C1","C4","C9","C10"]};
-  var EPSYN=[["EML",/em ?lyon|\beml\b/],["EDHEC",/edhec/],["ECRI",/ecricome/],["HE",/maths? (1|i)\b|hec.essec/],["M2",/maths? (2|ii)\b|hec.escp/],["HEC",/\bhec\b/],["ESSEC",/\bessec\b/],["OH",/oral hec/],["OE",/oral escp|\bescp\b/]];
+  var EPSYN=[["EML",/em ?lyon|\beml\b/],["EDHEC",/edhec/],["ECRI",/ecricome/],["HE",/maths? (1|i)\b|hec.essec/],["M2",/maths? (2|ii)\b|hec.escp/],["HEC",/\bhec\b/],["ESSEC",/\bessec\b/],["ESSEC2",/\bessec\b/],["ESCPW",/\bescp\b(?! ?oral)(?!.*\boral\b)/],["OH",/oral hec/],["OE",/oral escp|\bescp\b/]];
   function chIn(txt){ var out=[]; var t=" "+txt+" ";
     if(/algebre lineaire|\balgebre\b(?! bilineaire)/.test(t) && !/complements? d.algebre lineaire/.test(t)) out.push("L1");
     SYN.forEach(function(x){ if(x[1].test(t) && out.indexOf(x[0])<0) out.push(x[0]); });
@@ -228,7 +254,7 @@ var Ann = (function(){
     var only=/\b(que de|que d|qu avec|uniquement|seulement|rien que|exclusivement|pur|pure|100 ?%)\b/.test(n);
     var men=chIn(n).concat(upto).filter(function(c,i,a){ return a.indexOf(c)===i && R.excl.indexOf(c)<0; });
     if(men.length){ R.on=true; if(only||upto.length) R.only=men; else R.any=men; }
-    EPSYN.forEach(function(x){ if(x[1].test(n) && R.eps.indexOf(x[0])<0 && !(x[0]==="HEC"&&/oral hec|hec.essec|hec.escp/.test(n)) && !(x[0]==="ESSEC"&&/hec.essec/.test(n))){ R.eps.push(x[0]); R.on=true; } });
+    EPSYN.forEach(function(x){ if(x[1].test(n) && R.eps.indexOf(x[0])<0 && !(x[0]==="HEC"&&/oral hec|hec.essec|hec.escp/.test(n)) && !((x[0]==="ESSEC"||x[0]==="ESSEC2")&&/hec.essec/.test(n))&&!(x[0]==="ESCPW"&&/hec.escp/.test(n))){ R.eps.push(x[0]); R.on=true; } });
     var m; if((m=n.match(/\b(depuis|apres|a partir de)\s+(19|20)(\d\d)\b/))){ R.y0=+(m[2]+m[3]); R.on=true; }
     if((m=n.match(/\bavant\s+(19|20)(\d\d)\b/))){ R.y1=+(m[1]+m[2]); R.on=true; }
     if((m=n.match(/\bentre\s+(20\d\d)\s+et\s+(20\d\d)\b/))){ R.y0=+m[1]; R.y1=+m[2]; R.on=true; }

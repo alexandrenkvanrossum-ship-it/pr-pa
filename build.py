@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageFont
 root = pathlib.Path(__file__).parent
 src = root / "src"
 css = (src / "styles.css").read_text()
-inl = "".join("var %s=%s;\n" % (v, json.dumps(json.loads((src / f).read_text()), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")) for v, f in [("METHODO", "methodo-data.json"), ("HGG_PROG", "hgg-data.json"), ("MATHS_DRIVE", "maths-data.json"), ("GRANGE", "grange-data.json")])
+inl = "".join("var %s=%s;\n" % (v, json.dumps(json.loads((src / f).read_text()), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")) for v, f in [("METHODO", "methodo-data.json"), ("HGG_PROG", "hgg-data.json"), ("MATHS_DRIVE", "maths-data.json"), ("GRANGE", "grange-data.json"), ("ANN_EXTRA", "annales-extra.json")])
 js = inl + "\n".join((src / f).read_text() for f in ["data.js", "vacplan.js", "core.js", "sync.js", "bj.js", "files.js", "annales.js", "agenda.js", "plan.js", "app.js"] if (src / f).exists())
 ui = "\n".join((src / f).read_text() for f in ["ui-maths.js", "ui-objectifs.js", "ui-run.js", "ui-grange.js", "ui-dates.js", "ui-assist.js", "ui-rich.js", "ui-notes.js"] if (src / f).exists())
 js = js.replace("/*@@UI@@*/", ui)
