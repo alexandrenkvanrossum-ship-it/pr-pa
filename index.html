@@ -1549,6 +1549,8 @@ var Ann = (function(){
         o.items.push({id:id,sid:sid,ep:ep,y:y,lb:"p",dm:dmOf(tg),th:r[5],no:r[6]||"",tg:tg,lv:lvOf(tg),tm:240,xt:1});
         if(!hs[sid]) o.subjects.push({ep:ep,y:y,sid:sid,su:X.base+"2024/03/"+r[2],co:r[3]?X.base+"2024/03/"+r[3]:""}); });
     }
+    var FIX={"HEC-2009":"https://major-prepa.com/wp-content/uploads/2014/05/HEC-2009-Enonc%C3%A9.pdf","HEC-2011":"https://major-prepa.com/wp-content/uploads/2014/05/HEC-2011-Enonc%C3%A9.pdf","ESSEC-2014":"https://major-prepa.com/wp-content/uploads/2014/05/ESSEC-2014-Enonc%C3%A91.pdf"};
+    o.subjects.forEach(function(sj){ if(!sj.su&&FIX[sj.sid]) sj.su=FIX[sj.sid]; });
     o.items.forEach(function(it){ var tg=it.tg||[]; if(tg.indexOf("C4")>=0||it.xt) return;
       if(!tg.some(function(t){ return t==="P1"||t==="C1"; })&&!/P/.test(it.dm||"")) return;
       if(C4RX.test(norm((it.th||"")+" "+(it.no||"")+" "+(it.nt||"")))){ it.tg=tg.concat(["C4"]); }
@@ -1672,12 +1674,25 @@ var Ann = (function(){
     var only=/\b(que de|que d|qu avec|uniquement|seulement|rien que|exclusivement|pur|pure|100 ?%)\b/.test(n);
     var men=chIn(n).concat(upto).filter(function(c,i,a){ return a.indexOf(c)===i && R.excl.indexOf(c)<0; });
     if(men.length){ R.on=true; if(only||upto.length) R.only=men; else R.any=men; }
-    EPSYN.forEach(function(x){ if(x[1].test(n) && R.eps.indexOf(x[0])<0 && !(x[0]==="HEC"&&/oral hec|hec.essec|hec.escp/.test(n)) && !((x[0]==="ESSEC"||x[0]==="ESSEC2")&&/hec.essec/.test(n))&&!(x[0]==="ESCPW"&&/hec.escp/.test(n))){ R.eps.push(x[0]); R.on=true; } });
+    (function(){ /* écoles et épreuves : « hec » = toutes les épreuves conçues par HEC, « maths 1 » = Maths I (avant et après la fusion), les deux se croisent */
+      var add=function(L){ L.forEach(function(e){ if(R.eps.indexOf(e)<0) R.eps.push(e); }); R.on=true; };
+      var oral=/\boral|\boraux\b/.test(n), ecrit=/\becrits?\b|\bsujets?\b|\bparisiennes?\b/.test(n);
+      var sch=null, pap=null, uni=function(a,b){ return a?a.concat(b.filter(function(x){ return a.indexOf(x)<0; })):b.slice(); };
+      if(/\bhec\b/.test(n)) sch=uni(sch,oral&&!ecrit?["OH"]:["HE","M2","HEC"].concat(ecrit?[]:["OH"]));
+      if(/\bessec\b/.test(n)) sch=uni(sch,["HE","ESSEC","ESSEC2"]);
+      if(/\bescp\b/.test(n)) sch=uni(sch,oral&&!ecrit?["OE"]:["M2","ESCPW"].concat(ecrit?[]:["OE"]));
+      if(/\bparisiennes?\b/.test(n)) sch=uni(sch,["HE","M2","HEC","ESSEC","ESSEC2","ESCPW"]);
+      if(/maths? ?(1|i)\b/.test(n)) pap=uni(pap,["HE","HEC","ESSEC","OH","OE"]);
+      if(/maths? ?(2|ii)\b/.test(n)) pap=uni(pap,["M2","ESSEC2","OH","OE"]);
+      var both=sch&&pap?sch.filter(function(e){ return pap.indexOf(e)>=0; }):(sch||pap);
+      if(both) add(both.length?both:uni(sch,pap));
+      if(/em ?lyon|\beml\b/.test(n)) add(["EML"]); if(/edhec/.test(n)) add(["EDHEC"]); if(/ecricome/.test(n)) add(["ECRI"]);
+    })();
     var m; if((m=n.match(/\b(depuis|apres|a partir de)\s+(19|20)(\d\d)\b/))){ R.y0=+(m[2]+m[3]); R.on=true; }
     if((m=n.match(/\bavant\s+(19|20)(\d\d)\b/))){ R.y1=+(m[1]+m[2]); R.on=true; }
     if((m=n.match(/\bentre\s+(20\d\d)\s+et\s+(20\d\d)\b/))){ R.y0=+m[1]; R.y1=+m[2]; R.on=true; }
     if(!R.y0 && !R.y1 && (m=n.match(/\b(20\d\d|19\d\d)\b/))){ R.y0=R.y1=+m[1]; R.on=true; }
-    if(/\brecents?\b/.test(n)){ R.y0=R.y0||2019; R.on=true; }
+    if(/\brecents?\b|\bdernier(e|s|es)? (annee|sujet)/.test(n)){ R.y0=R.y0||2019; R.on=true; }
     if(/tres difficile/.test(n)) R.diff="td"; else if(/\bdifficiles?\b|\bdur\b/.test(n)) R.diff="d"; else if(/\bfaciles?\b|\bsimples?\b/.test(n)) R.diff="f"; else if(/\bmoyens?\b/.test(n)) R.diff="m";
     if(R.diff) R.on=true;
     if(/\bcourts?\b|rapides?/.test(n)){ R.dur=60; R.on=true; }
@@ -4383,9 +4398,10 @@ function oralHead(){
   return '<section class="card"><div class="grid g2" style="gap:12px"><div><b>Oral HEC</b><p class="small muted" style="margin:4px 0 0">30 min de préparation, puis 25 min de passage qui commencent par une question de cours, et une question sans préparation d\'environ 5 min.</p></div><div><b>Oral ESCP</b><p class="small muted" style="margin:4px 0 0">Depuis 2025 : un exercice traité en direct pendant 25 min, sans préparation, puis une question sans préparation d\'environ 5 min.</p></div></div></section>'+block("OH","Recueils HEC par année")+block("OE","Recueils ESCP par année");
 }
 function mSubjects(){
-  var F=annF(), q=norm(S.annQ||"").split(/\s+/).filter(Boolean), eps=F.eps.length?F.eps:Ann.EP_ORDER, n=0, h="";
+  var F=annF(), SM=S.annRaw?{on:false}:Ann.smart(S.annQ||""), q=SM.on&&(SM.eps.length||SM.y0||SM.y1)?[]:norm(S.annQ||"").split(/\s+/).filter(Boolean), eps=F.eps.length?F.eps:(SM.on&&SM.eps.length?Ann.EP_ORDER.filter(function(e){ return SM.eps.indexOf(e)>=0; }):Ann.EP_ORDER), n=0, h="";
   eps.forEach(function(ep){
     var subs=Ann.subjects().filter(function(s){ return s.ep===ep; }).sort(function(a,b){ return b.y-a.y||String(b.sid).localeCompare(a.sid); }).filter(function(s){
+      if(SM.on&&((SM.y0&&s.y<SM.y0)||(SM.y1&&s.y>SM.y1))) return false;
       if(!q.length) return true; var its=Ann.items().filter(function(i){ return i.sid===s.sid; });
       var hh=norm([Ann.EPS[ep].n,s.y,s.sub||""].join(" "))+" "+its.map(function(i){ return Ann.idx(i.id); }).join(" ");
       return q.every(function(w){ return hh.indexOf(w)>=0; });
