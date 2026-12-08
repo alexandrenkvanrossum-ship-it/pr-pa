@@ -57,6 +57,8 @@ function mToday(){
     h+='<p class="small muted" style="margin:8px 0 0">'+esc(ev.t)+'</p><div class="apills" style="margin-top:8px">'+ev.ch.slice(0,6).map(function(c){ return chChip(c); }).join("")+(ev.ch.length>6?'<span class="chip">+'+(ev.ch.length-6)+'</span>':'')+'</div>';
     h+='<div class="row" style="gap:8px;margin-top:12px"><button class="btn tint sm" data-a="mgoev" data-v="'+Ann.EVENTS.indexOf(ev)+'">Voir les annales ciblées</button></div>';
     if(evDs.length) h+='<div class="group-h" style="margin-top:14px">Les '+esc(ev.n)+' des promos précédentes</div>'+annList(evDs,{noScore:true})+'<p class="small muted" style="margin:6px 0 0">'+esc(ev.prep)+'</p>';
+    var evP=Ann.recommend(ev.ch,6,{paris:true,chs:ev.ch,allowFull:false});
+    if(evP.length) h+='<div class="group-h" style="margin-top:14px">Parisiennes à faire avant : écrits et oraux HEC, ESSEC, ESCP</div>'+annList(evP)+'<p class="small muted" style="margin:6px 0 0">Uniquement des exercices qui restent dans le programme de l\'épreuve et que tu peux déjà faire.</p>';
     h+='</section>';
   }
   h+='<section class="card"><div class="card-h"><h2>Ma to-do list d\'annales</h2><button class="link-btn" data-a="mtab" data-v="grange">Ajouter un exo</button></div>'+(favs.length?annList(favs):'<p class="small muted" style="margin:0">Les exos que tu as envie de faire : ouvre un exo dans la Grange et ajoute-le à ta liste. Il reste ici jusqu\'à ce que tu le termines.</p>')+'</section>';
@@ -99,6 +101,10 @@ function mGrange(){
   }
   if(!L.length) return h+'<section class="card"><div class="empty"><b>Aucun exercice</b>Élargis la recherche ou retire un filtre.<div style="margin-top:10px"><button class="btn tint sm" data-a="mreset">Réinitialiser les filtres</button></div></div></section>';
   if(F.mode==="oral") h+=oralHead();
+  if(F.mode==="ex"&&R.paris&&R.paris.length){
+    var PL=R.paris.slice(0,4);
+    h+='<section class="card"><div class="card-h"><h2>Oraux HEC et ESCP pertinents</h2><button class="link-btn" data-a="annmode" data-v="oral">Tous les oraux</button></div><div class="alist">'+PL.map(function(it){ return annRow(it,Ann.score(it,F.chs.length?F.chs:Ann.focusNow())); }).join("")+'</div><p class="small muted" style="margin:6px 2px 0">Même recherche, côté oraux des parisiennes : 30 min chacun, faisables avec ce que tu as vu.</p></section>';
+  }
   h+='<section class="card" style="padding:6px 12px"><div class="alist">'+L.slice(0,F.n).map(function(it){ return annRow(it,R.sc[it.id]); }).join("")+'</div></section>';
   if(L.length>F.n) h+='<div style="text-align:center;margin:12px"><button class="btn sm" data-a="annmore">Afficher '+Math.min(60,L.length-F.n)+' de plus</button></div>';
   var fl=F.chs.length?F.chs:Ann.focusNow();

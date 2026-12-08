@@ -195,6 +195,9 @@ var Ann = (function(){
     if(f.k==="part") return {c:"orange",s:"Partiellement faisable",l:"Une partie se fait déjà ; le reste "+when+"."};
     return {c:"gray",s:"À garder pour plus tard",l:"Faisable "+when+"."};
   }
+  /* épreuves des parisiennes (écrits HEC, ESSEC, ESCP et leurs oraux) : la source d'entraînement prioritaire */
+  var PARIS={HE:1,M2:1,HEC:1,ESSEC:1,ESSEC2:1,ESCPW:1,OH:1,OE:1};
+  function isParis(it){ return !!PARIS[it.ep]; }
   /* pertinence sur 100 : intérêt 40 %, lien avec le chapitre 30 %, programme actuel 15 %, accessibilité 15 % */
   function score(it,focus,date){
     if(it.ex) return 0;
@@ -206,18 +209,28 @@ var Ann = (function(){
     if(focus&&focus.length&&f.k!=="later"&&it.tg.some(function(t){ return focus.indexOf(t)>=0; })) F=1;
     var Dd=({f:1,m:0.9,d:0.7,td:0.5})[it.di]; if(Dd==null) Dd=0.7;
     var s=100*(0.40*I+0.30*F+0.15*E+0.15*Dd)-Math.min(15,5*(it.hp||[]).length);
-    if(it.lb==="s") s-=8; else if(["M2","HE","HEC","ESSEC"].indexOf(it.ep)>=0) s-=6;
+    if(it.lb==="s") s-=8;
+    if(PARIS[it.ep]) s+=(it.lb==="qsp"?4:10);
     return Math.max(0,Math.min(100,Math.round(s)));
   }
   function doms(it){ var s={}; String(it.dm||"").split("").forEach(function(ch){ if(ch==="A") s.A=1; if(ch==="L"||ch==="B") s.L=1; if(ch==="P") s.P=1; if(ch==="T"){ s.A=s.L=s.P=1; } }); return Object.keys(s); }
   function statusOf(id){ var r=S().it[id]; return r&&r.s||"todo"; }
   function recommend(focus,n,o){
     o=o||{}; var date=o.date||T(), ex=o.exclude||{};
-    var cand=ITEMS.filter(function(it){ return !it.ex&&!ex[it.id]&&statusOf(it.id)!=="done"&&(o.allowFull||it.lb!=="s")&&(!it.k||(it.k==="o"&&o.orals)||(it.k==="d"&&o.ds))&&(!o.maxT||(it.tm||0)<=o.maxT)&&(!o.minT||(it.tm||0)>=o.minT); })
+    var cand=ITEMS.filter(function(it){ return !it.ex&&!ex[it.id]&&statusOf(it.id)!=="done"&&(o.allowFull||it.lb!=="s")&&(!o.paris||PARIS[it.ep])
+        &&(!it.k||(it.k==="o"&&o.orals!==false&&(it.lb!=="qsp"||o.orals))||(it.k==="d"&&o.ds))&&(!o.maxT||(it.tm||0)<=o.maxT)&&(!o.minT||(it.tm||0)>=o.minT)
+        &&(!o.chs||it.tg.every(function(t){ return !CH[t]||CH[t].y===1||o.chs.indexOf(t)>=0; })); })
       .map(function(it){ return {it:it,f:feas(it,date),s:score(it,focus,date)}; }).filter(function(x){ return x.f.k==="ok"||x.f.k==="cur"; });
     var inF=function(x){ return focus.length&&x.it.tg.some(function(t){ return focus.indexOf(t)>=0; }); };
     cand.sort(function(a,b){ return (inF(b)-inF(a))||(b.s-a.s); });
-    return cand.slice(0,n).map(function(x){ return x.it; });
+    /* au moins la moitié des propositions vient des parisiennes (écrits ou oraux HEC, ESSEC, ESCP) */
+    /* choix varié : on évite d'enchaîner le même chapitre ou le même sujet (épreuve + année) */
+    var out=[], cntC={}, cntS={}, key=function(x){ var c=x.it.tg.filter(function(t){ return focus.indexOf(t)>=0; })[0]||x.it.tg[0]||""; return c; };
+    var take=function(pool,k){ var P=pool.slice(); while(out.length<k&&P.length){ var bi=0, bv=-1e9; P.forEach(function(x,i){ var v=x.s+(inF(x)?30:0)-8*(cntC[key(x)]||0)-12*(cntS[x.it.ep+x.it.y]||0); if(v>bv){ bv=v; bi=i; } }); var x=P.splice(bi,1)[0]; if(out.indexOf(x)>=0) continue; out.push(x); cntC[key(x)]=(cntC[key(x)]||0)+1; cntS[x.it.ep+x.it.y]=(cntS[x.it.ep+x.it.y]||0)+1; } };
+    take(cand.filter(function(x){ return PARIS[x.it.ep]; }).slice(0,80),Math.ceil(n/2));
+    take(cand.slice(0,120),n);
+    out.sort(function(a,b){ return (inF(b)-inF(a))||(b.s-a.s); });
+    return out.map(function(x){ return x.it; });
   }
   /* recherche et filtres (Grange) */
   /* ---------- recherche en langage naturel ----------
@@ -328,7 +341,12 @@ var Ann = (function(){
     });
     var sc={}; L.forEach(function(it){ sc[it.id]=score(it,focus); });
     var by={score:function(a,b){ return sc[b.id]-sc[a.id]||b.y-a.y; },recent:function(a,b){ return b.y-a.y||a.ep.localeCompare(b.ep); },easy:function(a,b){ return ((DIFF[a.di]||{o:5}).o-(DIFF[b.di]||{o:5}).o)||sc[b.id]-sc[a.id]; },stars:function(a,b){ return (b.st||0)-(a.st||0)||sc[b.id]-sc[a.id]; },date:function(a,b){ return String(a.dsd||"").localeCompare(String(b.dsd||"")); }}[f.sort||"score"]||function(){ return 0; };
-    L.sort(by); return {L:L,sc:sc,smart:SM.on?{label:smartLabel(SM),subjects:(kind===undefined&&(SM.only||SM.excl.length))?smartSubjects(SM):null}:null};
+    L.sort(by);
+    /* en écrits : les exercices d'oral HEC/ESCP qui répondent à la même recherche, à proposer à côté */
+    var paris=null;
+    if(kind===undefined&&!f.noParis){ var o2=Object.assign({},f,{mode:"oral",eps:[],ot:["ex"],sort:"score",noParis:true}); if(o2.dur==="long") delete o2.dur;
+      var py={}; paris=search(q,o2).L.filter(function(it){ var k=feas(it).k; if(!(k==="ok"||k==="cur")) return false; var y=it.ep+it.y; py[y]=(py[y]||0)+1; return py[y]<=2; }).slice(0,8); }
+    return {L:L,sc:sc,paris:paris,smart:SM.on?{label:smartLabel(SM),subjects:(kind===undefined&&(SM.only||SM.excl.length))?smartSubjects(SM):null}:null};
   }
   /* suivi */
   function rec(id){ return S().it[id]||null; }
@@ -451,7 +469,7 @@ var Ann = (function(){
     smart:smart, EPS:EPS, EP_ORDER:EP_ORDER, OEP_ORDER:OEP_ORDER, LBL:LBL, DIFF:DIFF, DOM:DOM, CHL:CHL, CH:CH, CH2:CH2, PROG:PROG,
     chStatus:chStatus, focusNow:focusNow, defaultFocus:defaultFocus, feas:feas, feasText:feasText, score:score, doms:doms, recommend:recommend, search:search,
     statusOf:statusOf, rec:rec, patch:patch, setStatus:setStatus, addTime:addTime, weekStats:weekStats, progAt:progAt, title:title, dur:dur, state:S,
-    EVENTS:EVENTS, WEEKS:WEEKS, ANTICIPER:ANTICIPER, PER:PER, per:per, hpList:hpList, hpLinks:hpLinks, subjects:function(){ return SUBJL; }, idx:function(id){ return IDX[id]||""; },
+    EVENTS:EVENTS, WEEKS:WEEKS, PARIS:PARIS, isParis:isParis, ANTICIPER:ANTICIPER, PER:PER, per:per, hpList:hpList, hpLinks:hpLinks, subjects:function(){ return SUBJL; }, idx:function(id){ return IDX[id]||""; },
     goal:goal, xpOf:xpOf, potentialXP:potentialXP, totalXP:totalXP, level:level, streak:streak, gameStats:gameStats, BADGES:BADGES, checkBadges:checkBadges, weekPlan:weekPlan, nextEvent:nextEvent, mondayIso:mondayIso};
 })();
 

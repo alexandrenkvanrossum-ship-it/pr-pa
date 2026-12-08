@@ -41,7 +41,8 @@ function vGrange(){
   if((!G.sub||G.sub==="maths")&&G.type!=="doc"){
     annBoot();
     if(Ann.ready()){
-      var mL=words.length?Ann.search(G.q,{mode:G.type==="oral"?"oral":"ex"}).L.slice(0,G.sub==="maths"?20:6):[];
+      var mR=words.length?Ann.search(G.q,{mode:G.type==="oral"?"oral":"ex"}):null, mL=mR?mR.L.slice(0,G.sub==="maths"?20:6):[];
+      if(mR&&mR.paris&&mR.paris.length){ var mx={}; mL.forEach(function(it){ mx[it.id]=1; }); mL=mL.concat(mR.paris.filter(function(it){ return !mx[it.id]; }).slice(0,G.sub==="maths"?6:3)); }
       h+='<section class="card"><div class="card-h"><h2>Maths</h2><button class="link-btn" data-a="mtab" data-v="grange">Grange maths complète</button></div>'+(words.length?(mL.length?'<div class="alist">'+mL.map(function(it){ return annRow(it,Ann.score(it,Ann.focusNow())); }).join("")+'</div>':'<div class="empty">Rien en maths pour cette recherche.</div>'):'<p class="small muted" style="margin:0">984 exercices d\'écrit (2000 à 2026), oraux HEC et ESCP, DS de Ginette avec leur durée, sujets complets avec corrigés et rapports. Tape un mot-clé ou ouvre la Grange maths pour les filtres.</p>')+'</section>';
     }
   }
