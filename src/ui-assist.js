@@ -45,7 +45,7 @@ function asParse(txt){
 }
 function asHM(x){ return /^\d{1,2}:\d{2}$/.test(x||"")? fromMin(toMin(x)) : null; }
 function asApply(acts){
-  var before=JSON.stringify({a:st().agendaEdits||{},t:st().tasks}), done=[], fail=[];
+  var before=JSON.stringify({a:st().agendaEdits||{},t:st().tasks,o:st().offDays||[]}), done=[], fail=[];
   acts.forEach(function(a){ try{ var r=asOne(a); if(r) done.push(r); }catch(e){ fail.push(e.message); } });
   if(done.length){ save(); if(typeof Plan!=="undefined") Plan.invalidate(); }
   return {before:before, done:done, fail:fail};
@@ -73,13 +73,14 @@ function asOne(a){
   if(op==="clear"){ var f=a.from||a.date, to=a.to||f;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(f||"")||!/^\d{4}-\d{2}-\d{2}$/.test(to||"")||to<f) throw new Error("période invalide");
     if(diffDays(to,f)>62) throw new Error("période trop longue (2 mois maximum)");
-    var n=0, kept=0;
+    var n=0, kept=0, S0=st();
     for(var x=parseISO(f);iso(x)<=to;x=addDays(x,1)){ var di=iso(x);
       asEvents(di).forEach(function(ev){
         if(asLocked(ev)){ kept++; return; }
         try{ asOne({op:"delete",date:di,id:ev.id}); n++; }catch(e){ kept++; }
       });
     }
+    S0.offDays=(S0.offDays||[]).filter(function(o){ return o.to<f||o.from>to; }); S0.offDays.push({from:f,to:to});
     return "Agenda vidé du "+fmtDay(f)+" au "+fmtDay(to)+" : "+n+" créneau"+(n>1?"x":"")+" retiré"+(n>1?"s":"")+(kept?" ("+kept+" colle"+(kept>1?"s":"")+" ou DST gardé"+(kept>1?"s":"")+")":""); }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) throw new Error("date manquante");
   var day=fmtDay(d)+(a.weekly?" (chaque "+WD_NAMES[parseISO(d).getDay()]+")":"");
@@ -135,7 +136,7 @@ function geminiSheet(){
     var b=ev.target.closest("[data-gundo],[data-gclear]"); if(!b) return;
     if(b.hasAttribute("data-gclear")){ chat=[]; geminiSheet(); return; }
     var m=chat[+b.getAttribute("data-gundo")]; if(!m||!m.ap||m.ap.undone) return;
-    var o=JSON.parse(m.ap.before); st().agendaEdits=o.a; st().tasks=o.t; save(); if(typeof Plan!=="undefined") Plan.invalidate(); m.ap.undone=true; render(); geminiSheet(); toast("Modifications annulées.");
+    var o=JSON.parse(m.ap.before); st().agendaEdits=o.a; st().tasks=o.t; if(o.o) st().offDays=o.o; save(); if(typeof Plan!=="undefined") Plan.invalidate(); m.ap.undone=true; render(); geminiSheet(); toast("Modifications annulées.");
   });
   f.addEventListener("submit",function(ev){
     ev.preventDefault(); var q=inp.value.trim(); if(!q||!u) return;

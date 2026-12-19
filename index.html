@@ -1104,7 +1104,7 @@ var Sync = (function(){
     m["state|slotDone"]=s.slotDone||{};
     m["state|meta"]={cshSkip:s.cshSkip||0,seeded:!!s.seeded};
     if(s.news) m["state|news"]=s.news;
-    ["files","mathsEx","mathsCours","mathsDone","mathsSkip","mathsCfg","quiz","quizOff","hgg","methEdits","agendaEdits","slotPins","slotBans","slotItems","memos","examEdits","ann","colleSujets","trin","gapi","press","runs"].forEach(function(k){ if(s[k]) m["state|"+k]=s[k]; });
+    ["files","mathsEx","mathsCours","mathsDone","mathsSkip","mathsCfg","quiz","quizOff","hgg","methEdits","agendaEdits","slotPins","slotBans","slotItems","memos","examEdits","offDays","ann","colleSujets","trin","gapi","press","runs"].forEach(function(k){ if(s[k]) m["state|"+k]=s[k]; });
     /* analyses des sujets de colle : un document par sujet (pour ne pas renvoyer tout à chaque changement) */
     Object.keys(s.colleEx||{}).forEach(function(k){ m["colle|"+k]=s.colleEx[k]; });
     return m;
@@ -2001,6 +2001,7 @@ var Colles = (function(){
 })();
 
 /* Construction des journées : cours, blocs fixes, créneaux de travail proposés, pales. */
+function isOffDay(dISO){ var o=(Store.get().offDays)||[]; for(var i=0;i<o.length;i++){ if(dISO>=o[i].from&&dISO<=o[i].to) return true; } return false; }
 function inVacances(dISO){ for(var i=0;i<VACANCES.length;i++){ if(dISO>=VACANCES[i].from && dISO<=VACANCES[i].to) return VACANCES[i]; } return null; }
 function forumWeek(dISO){ return (Math.round(diffDays(dISO,FORUM_REF)/7)%2)===0; }
 function paleOn(dISO){ return PALES.filter(function(p){ return p.date===dISO; }); }
@@ -2105,6 +2106,8 @@ function dayEvents(dISO){
     }
   }
   ev.sort(function(a,b){ return toMin(a.s)-toMin(b.s); });
+  /* jours vidés (vacances, « enlève tout ») : seuls colles et DST restent, quel que soit le reste */
+  if(isOffDay(dISO)) ev=ev.filter(function(e){ return e.kind==="exam"||!!e.colle; });
   return ev;
 }
 
@@ -2363,7 +2366,7 @@ var Plan = (function(){
   }
   function sig(){
     var s=Store.get();
-    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{})+JSON.stringify(s.examEdits||{}), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
+    return [iso(today()), Math.floor(nowMin()/5), JSON.stringify(s.tasks), JSON.stringify(s.mathsDone||{}), JSON.stringify(s.mathsSkip||{}), JSON.stringify(s.hgg||{}), Object.keys(s.mathsEx||{}).join(","), JSON.stringify(s.files||{}), JSON.stringify(s.agendaEdits||{}), JSON.stringify(s.slotPins||{})+JSON.stringify(s.slotBans||{})+JSON.stringify(s.slotItems||{})+JSON.stringify(s.examEdits||{})+JSON.stringify(s.offDays||[]), typeof BJ!=="undefined"?BJ.data().at:""].join("§");
   }
   function get(){ var k=sig(); if(memo.k!==k){ memo.v=compute(); memo.k=k; } return memo.v; }
   function forSlot(dISO, ev){
@@ -4885,7 +4888,7 @@ function asParse(txt){
 }
 function asHM(x){ return /^\d{1,2}:\d{2}$/.test(x||"")? fromMin(toMin(x)) : null; }
 function asApply(acts){
-  var before=JSON.stringify({a:st().agendaEdits||{},t:st().tasks}), done=[], fail=[];
+  var before=JSON.stringify({a:st().agendaEdits||{},t:st().tasks,o:st().offDays||[]}), done=[], fail=[];
   acts.forEach(function(a){ try{ var r=asOne(a); if(r) done.push(r); }catch(e){ fail.push(e.message); } });
   if(done.length){ save(); if(typeof Plan!=="undefined") Plan.invalidate(); }
   return {before:before, done:done, fail:fail};
@@ -4913,13 +4916,14 @@ function asOne(a){
   if(op==="clear"){ var f=a.from||a.date, to=a.to||f;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(f||"")||!/^\d{4}-\d{2}-\d{2}$/.test(to||"")||to<f) throw new Error("période invalide");
     if(diffDays(to,f)>62) throw new Error("période trop longue (2 mois maximum)");
-    var n=0, kept=0;
+    var n=0, kept=0, S0=st();
     for(var x=parseISO(f);iso(x)<=to;x=addDays(x,1)){ var di=iso(x);
       asEvents(di).forEach(function(ev){
         if(asLocked(ev)){ kept++; return; }
         try{ asOne({op:"delete",date:di,id:ev.id}); n++; }catch(e){ kept++; }
       });
     }
+    S0.offDays=(S0.offDays||[]).filter(function(o){ return o.to<f||o.from>to; }); S0.offDays.push({from:f,to:to});
     return "Agenda vidé du "+fmtDay(f)+" au "+fmtDay(to)+" : "+n+" créneau"+(n>1?"x":"")+" retiré"+(n>1?"s":"")+(kept?" ("+kept+" colle"+(kept>1?"s":"")+" ou DST gardé"+(kept>1?"s":"")+")":""); }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) throw new Error("date manquante");
   var day=fmtDay(d)+(a.weekly?" (chaque "+WD_NAMES[parseISO(d).getDay()]+")":"");
@@ -4975,7 +4979,7 @@ function geminiSheet(){
     var b=ev.target.closest("[data-gundo],[data-gclear]"); if(!b) return;
     if(b.hasAttribute("data-gclear")){ chat=[]; geminiSheet(); return; }
     var m=chat[+b.getAttribute("data-gundo")]; if(!m||!m.ap||m.ap.undone) return;
-    var o=JSON.parse(m.ap.before); st().agendaEdits=o.a; st().tasks=o.t; save(); if(typeof Plan!=="undefined") Plan.invalidate(); m.ap.undone=true; render(); geminiSheet(); toast("Modifications annulées.");
+    var o=JSON.parse(m.ap.before); st().agendaEdits=o.a; st().tasks=o.t; if(o.o) st().offDays=o.o; save(); if(typeof Plan!=="undefined") Plan.invalidate(); m.ap.undone=true; render(); geminiSheet(); toast("Modifications annulées.");
   });
   f.addEventListener("submit",function(ev){
     ev.preventDefault(); var q=inp.value.trim(); if(!q||!u) return;

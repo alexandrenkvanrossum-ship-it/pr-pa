@@ -1,4 +1,5 @@
 /* Construction des journées : cours, blocs fixes, créneaux de travail proposés, pales. */
+function isOffDay(dISO){ var o=(Store.get().offDays)||[]; for(var i=0;i<o.length;i++){ if(dISO>=o[i].from&&dISO<=o[i].to) return true; } return false; }
 function inVacances(dISO){ for(var i=0;i<VACANCES.length;i++){ if(dISO>=VACANCES[i].from && dISO<=VACANCES[i].to) return VACANCES[i]; } return null; }
 function forumWeek(dISO){ return (Math.round(diffDays(dISO,FORUM_REF)/7)%2)===0; }
 function paleOn(dISO){ return PALES.filter(function(p){ return p.date===dISO; }); }
@@ -103,6 +104,8 @@ function dayEvents(dISO){
     }
   }
   ev.sort(function(a,b){ return toMin(a.s)-toMin(b.s); });
+  /* jours vidés (vacances, « enlève tout ») : seuls colles et DST restent, quel que soit le reste */
+  if(isOffDay(dISO)) ev=ev.filter(function(e){ return e.kind==="exam"||!!e.colle; });
   return ev;
 }
 
