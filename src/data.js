@@ -68,7 +68,8 @@ var EVENTS_SCHOOL = [
 ];
 /* Vacances confirmées (les autres périodes restent à préciser) */
 var VACANCES = [
-  {from:"2026-10-18",to:"2026-11-01",name:"Toussaint"}
+  {from:"2026-10-18",to:"2026-11-01",name:"Toussaint"},
+  {from:"2026-12-20",to:"2027-01-03",name:"Noël"}
 ];
 
 /* Épreuves (Notes et Méthodo) : coefficients HEC, ECG maths approfondies, option HGG */

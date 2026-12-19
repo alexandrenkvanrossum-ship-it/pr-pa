@@ -897,7 +897,8 @@ var EVENTS_SCHOOL = [
 ];
 /* Vacances confirmées (les autres périodes restent à préciser) */
 var VACANCES = [
-  {from:"2026-10-18",to:"2026-11-01",name:"Toussaint"}
+  {from:"2026-10-18",to:"2026-11-01",name:"Toussaint"},
+  {from:"2026-12-20",to:"2027-01-03",name:"Noël"}
 ];
 
 /* Épreuves (Notes et Méthodo) : coefficients HEC, ECG maths approfondies, option HGG */
@@ -4862,12 +4863,13 @@ function pageContext(){
 "réponds en une ou deux phrases ce que tu fais, puis termine OBLIGATOIREMENT par un bloc <actions>[…]</actions> contenant un tableau JSON valide. Opérations :\n" +
 '{"op":"edit","date":"AAAA-MM-JJ","id":"…","t":"nouvel intitulé","s":"HH:MM","e":"HH:MM","sub":"maths|hgg|csh|ang|all|neutral"} (ne mets que les champs qui changent) ;\n' +
 '{"op":"delete","date":"…","id":"…"} ;\n' +
+'{"op":"clear","from":"AAAA-MM-JJ","to":"AAAA-MM-JJ"} pour VIDER TOUT l\'agenda sur une période (vacances, « enlève tout du 21 au 28 », journée off) : une seule action, même pour des jours qui ne sont pas listés ci-dessus ; colles et DST restent ;\n' +
 '{"op":"add","date":"…","s":"HH:MM","e":"HH:MM","t":"intitulé","sub":"…"} ;\n' +
 '{"op":"move","date":"…","id":"…","to":"AAAA-MM-JJ","s":"HH:MM","e":"HH:MM"} (vers un autre jour) ;\n' +
 '{"op":"task_add","title":"…","sub":"maths|hgg|csh|ang|all|perso","due":"AAAA-MM-JJ ou null","day":"AAAA-MM-JJ ou null","time":"HH:MM ou null","dur":minutes,"prio":0-3} ;\n' +
 '{"op":"task_edit","id":"…", champs à changer parmi title, sub, due, day, time, dur, prio} ; {"op":"task_done","id":"…"} ; {"op":"task_delete","id":"…"}.\n' +
 'Ajoute "weekly":true à edit, delete ou add SEULEMENT si Alexandre dit « chaque semaine », « tous les lundis », « toujours »… ' +
-"« Remplacer X par Y » = edit de l'intitulé (et de la matière si elle change) en gardant l'horaire. Utilise UNIQUEMENT les identifiants listés ci-dessus, recopiés exactement. " +
+"« Remplacer X par Y » = edit de l'intitulé (et de la matière si elle change) en gardant l'horaire. Utilise UNIQUEMENT les identifiants listés ci-dessus, recopiés exactement (l'agenda listé ne couvre que 7 jours : pour un jour plus lointain, seul clear ou add est possible). Interprète les dates relatives à partir d'aujourd'hui ; « les semaines du 21 et du 28 » = du lundi 21 au dimanche suivant le 28. " +
 "Ne touche jamais un créneau verrouillé. Si la demande est ambiguë (plusieurs créneaux possibles, jour inconnu), pose une question courte au lieu d'agir, sans bloc. " +
 "Pour une simple question, réponds normalement, sans bloc. N'écris jamais le JSON en dehors du bloc.");
   return parts.join("\n");
@@ -4907,6 +4909,18 @@ function asOne(a){
       return "Tâche « "+tk.title+" » : "+(ch.join(", ")||"rien")+" modifié"; }
     throw new Error("opération inconnue ("+op+")");
   }
+  /* vider une période entière (vacances, jours off) : tout sauf colles et DST */
+  if(op==="clear"){ var f=a.from||a.date, to=a.to||f;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(f||"")||!/^\d{4}-\d{2}-\d{2}$/.test(to||"")||to<f) throw new Error("période invalide");
+    if(diffDays(to,f)>62) throw new Error("période trop longue (2 mois maximum)");
+    var n=0, kept=0;
+    for(var x=parseISO(f);iso(x)<=to;x=addDays(x,1)){ var di=iso(x);
+      asEvents(di).forEach(function(ev){
+        if(asLocked(ev)){ kept++; return; }
+        try{ asOne({op:"delete",date:di,id:ev.id}); n++; }catch(e){ kept++; }
+      });
+    }
+    return "Agenda vidé du "+fmtDay(f)+" au "+fmtDay(to)+" : "+n+" créneau"+(n>1?"x":"")+" retiré"+(n>1?"s":"")+(kept?" ("+kept+" colle"+(kept>1?"s":"")+" ou DST gardé"+(kept>1?"s":"")+")":""); }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) throw new Error("date manquante");
   var day=fmtDay(d)+(a.weekly?" (chaque "+WD_NAMES[parseISO(d).getDay()]+")":"");
   if(op==="add"){ var s=asHM(a.s), e=asHM(a.e); if(!s||!e||toMin(e)<=toMin(s)) throw new Error("horaire invalide pour « "+(a.t||"")+" »");
