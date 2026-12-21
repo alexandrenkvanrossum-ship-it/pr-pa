@@ -52,7 +52,7 @@ function vMemo(){
   if(!m) return h+'<section class="memo-main memo-none"><div class="empty"><b>Aucune note ouverte</b>Crée une note avec le bouton +.<div style="margin-top:12px"><button class="btn primary sm" data-a="memonew">Nouvelle note</button></div></div></section></div>';
   h+='<section class="memo-main"><div class="memo-bar"><button class="link-btn memo-back" data-a="memoback">'+I.left+' Notes</button><div class="memo-tools" role="toolbar" aria-label="Mise en forme">'+MEMO_BTNS.map(function(b){ return '<button type="button" class="rte-b" data-memo="'+b[0]+'" title="'+b[2]+'" aria-label="'+b[2]+'">'+b[1]+'</button>'; }).join("")+'</div>'+
     '<div class="memo-acts"><span class="small muted memo-date">'+esc(memoWhen(m.updated))+'</span><button class="icon-btn" data-a="memopin" title="'+(m.pin?"Désépingler":"Épingler en haut")+'" aria-label="Épingler">'+(m.pin?"★":"☆")+'</button><button class="icon-btn del-btn" data-a="memodel" title="Supprimer la note" aria-label="Supprimer la note">'+I.trash+'</button></div></div>'+
-    '<div class="memo-ed" id="memo-ed" contenteditable="true" spellcheck="true" data-keep="memo" data-note="'+m.id+'" role="textbox" aria-multiline="true" aria-label="Note">'+(m.html||"<h1><br></h1>")+'</div></section></div>';
+    '<div class="memo-ed" id="memo-ed" contenteditable="true" spellcheck="true" autocorrect="off" data-keep="memo" data-note="'+m.id+'" role="textbox" aria-multiline="true" aria-label="Note">'+(m.html||"<h1><br></h1>")+'</div></section></div>';
   return h;
 }
 function memoNew(){
@@ -98,6 +98,18 @@ function memoState(){
   var on={chk:!!(l&&l.classList.contains("chk")), ul:!!(l&&l.tagName==="UL"&&!l.classList.contains("chk")), ol:!!(l&&l.tagName==="OL"), mark:!!(b&&b.closest&&b.closest("mark"))};
   Object.keys(on).forEach(function(k){ var x=bar.querySelector('[data-memo="'+k+'"]'); if(x) x.classList.toggle("on",on[k]); });
 }
+/* flèches : « --> » donne →, « -> » reste tel quel (y compris si le clavier du système l'a déjà transformé) */
+function memoArrow(){
+  var s=getSelection(); if(!s.rangeCount || !s.isCollapsed) return;
+  var node=s.anchorNode, off=s.anchorOffset; if(!node || node.nodeType!==3) return;
+  var t=node.textContent, b=t.slice(Math.max(0,off-3),off), rep=null, n=0;
+  if(/-->$/.test(b)){ rep="→"; n=3; }
+  else if(/[-—–]→$/.test(b)||/[—–]>$/.test(b)){ rep="→"; n=2; }   /* clavier qui a déjà converti « -> » ou « -- » */
+  else if(/→$/.test(b)&&!/[-—–]→$/.test(b)){ rep="->"; n=1; }     /* « -> » transformé par le système : on le remet */
+  if(!rep) return;
+  node.textContent=t.slice(0,off-n)+rep+t.slice(off);
+  var r=document.createRange(), p=off-n+rep.length; r.setStart(node,p); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+}
 /* markdown en début de ligne */
 function memoMarkdown(ed){
   var s=getSelection(); if(!s.rangeCount || !s.isCollapsed) return false;
@@ -125,6 +137,7 @@ function memoMarkdown(ed){
   document.addEventListener("input",function(e){
     var ed=e.target; if(!ed || ed.id!=="memo-ed"){ if(e.target && e.target.id==="memo-q"){ S.memoQ=e.target.value; var L=document.getElementById("memo-list"); if(L) L.innerHTML=memoListHTML(); } return; }
     if(e.inputType==="insertText" && e.data===" ") memoMarkdown(ed);
+    if((e.inputType==="insertText"&&e.data&&/[>→]$/.test(e.data))||e.inputType==="insertReplacementText") memoArrow();
     /* une nouvelle ligne dans une liste cochable n'hérite pas de la coche */
     if(e.inputType==="insertParagraph"){ var li=memoBlock(); li=li&&li.closest&&li.closest("li"); if(li && !li.textContent.trim()) li.removeAttribute("data-done"); }
     if(!ed.firstChild){ ed.innerHTML="<div><br></div>"; }
