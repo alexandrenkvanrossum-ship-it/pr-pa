@@ -4,7 +4,7 @@
    +8 liste à puces, +9 liste cochable ; Alt+Shift+5 (ou Cmd+Shift+X) barré ; Ctrl/Cmd+\ efface la mise en forme.
    Markdown en début de ligne, suivi d'une espace : #, ##, ### titres ; - ou * puces ; 1. numérotée ; [] ou [ ] case à cocher. */
 var MEMO_IC_UNUSED='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M14.5 3.5V8h4.5M8.5 12h7M8.5 15.5h7M8.5 8.5h3"/></svg>';
-function memos(){ var s=st(); s.memos=s.memos||[]; return s.memos; }
+function memos(){ var s=st(); s.memos=s.memos||[]; s.memos.forEach(function(m){ if(m.html&&m.html.indexOf("→")>=0) m.html=m.html.replace(/→/g,"⟶"); }); return s.memos; }
 function memoById(id){ return memos().find(function(m){ return m.id===id; }); }
 var MEMO_OK={H1:"h1",H2:"h2",H3:"h3",B:"b",STRONG:"b",I:"i",EM:"i",U:"u",S:"s",STRIKE:"s",DEL:"s",MARK:"mark",UL:"ul",OL:"ol",LI:"li",DIV:"div",P:"div",BR:"br",BLOCKQUOTE:"blockquote"};
 function memoClean(html){
@@ -98,14 +98,14 @@ function memoState(){
   var on={chk:!!(l&&l.classList.contains("chk")), ul:!!(l&&l.tagName==="UL"&&!l.classList.contains("chk")), ol:!!(l&&l.tagName==="OL"), mark:!!(b&&b.closest&&b.closest("mark"))};
   Object.keys(on).forEach(function(k){ var x=bar.querySelector('[data-memo="'+k+'"]'); if(x) x.classList.toggle("on",on[k]); });
 }
-/* flèches : « --> » donne →, « -> » reste tel quel (y compris si le clavier du système l'a déjà transformé) */
-function memoArrow(){
+/* flèches : « --> » donne ⟶ (flèche longue), « -> » reste tel quel (y compris si le clavier du système l'a déjà transformé) */
+function memoArrow(e_sys){
   var s=getSelection(); if(!s.rangeCount || !s.isCollapsed) return;
   var node=s.anchorNode, off=s.anchorOffset; if(!node || node.nodeType!==3) return;
   var t=node.textContent, b=t.slice(Math.max(0,off-3),off), rep=null, n=0;
-  if(/-->$/.test(b)){ rep="→"; n=3; }
-  else if(/[-—–]→$/.test(b)||/[—–]>$/.test(b)){ rep="→"; n=2; }   /* clavier qui a déjà converti « -> » ou « -- » */
-  else if(/→$/.test(b)&&!/[-—–]→$/.test(b)){ rep="->"; n=1; }     /* « -> » transformé par le système : on le remet */
+  if(/-->$/.test(b)){ rep="⟶"; n=3; }
+  else if(/[-—–][→⟶]$/.test(b)||/[—–]>$/.test(b)){ rep="⟶"; n=2; }   /* clavier qui a déjà converti « -> » ou « -- » */
+  else if(/[→⟶]$/.test(b)&&!/[-—–][→⟶]$/.test(b)&&e_sys){ rep="->"; n=1; }     /* « -> » transformé par le système : on le remet */
   if(!rep) return;
   node.textContent=t.slice(0,off-n)+rep+t.slice(off);
   var r=document.createRange(), p=off-n+rep.length; r.setStart(node,p); r.collapse(true); s.removeAllRanges(); s.addRange(r);
@@ -137,7 +137,7 @@ function memoMarkdown(ed){
   document.addEventListener("input",function(e){
     var ed=e.target; if(!ed || ed.id!=="memo-ed"){ if(e.target && e.target.id==="memo-q"){ S.memoQ=e.target.value; var L=document.getElementById("memo-list"); if(L) L.innerHTML=memoListHTML(); } return; }
     if(e.inputType==="insertText" && e.data===" ") memoMarkdown(ed);
-    if((e.inputType==="insertText"&&e.data&&/[>→]$/.test(e.data))||e.inputType==="insertReplacementText") memoArrow();
+    if((e.inputType==="insertText"&&e.data&&/[>→⟶]$/.test(e.data))||e.inputType==="insertReplacementText") memoArrow(true);
     /* une nouvelle ligne dans une liste cochable n'hérite pas de la coche */
     if(e.inputType==="insertParagraph"){ var li=memoBlock(); li=li&&li.closest&&li.closest("li"); if(li && !li.textContent.trim()) li.removeAttribute("data-done"); }
     if(!ed.firstChild){ ed.innerHTML="<div><br></div>"; }
