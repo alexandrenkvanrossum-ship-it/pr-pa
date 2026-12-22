@@ -2106,8 +2106,8 @@ function dayEvents(dISO){
     }
   }
   ev.sort(function(a,b){ return toMin(a.s)-toMin(b.s); });
-  /* jours vidés (vacances, « enlève tout ») : seuls colles et DST restent, quel que soit le reste */
-  if(isOffDay(dISO)) ev=ev.filter(function(e){ return e.kind==="exam"||!!e.colle; });
+  /* jours vidés (vacances, « enlève tout ») : le planning habituel disparaît ; restent colles, DST et les créneaux ajoutés ensuite pour ce jour */
+  if(isOffDay(dISO)) ev=ev.filter(function(e){ return e.kind==="exam"||!!e.colle||!!e.dayAdd; });   /* ce que tu ajoutes toi-même ces jours-là reste */
   return ev;
 }
 
@@ -2180,7 +2180,7 @@ function roadFor(ev,dISO){
    {hide:{id:true}, mod:{id:{s,e,t,sub}}, add:[{id,s,e,t,sub,kind}]} */
 function applyAgendaEdits(ev,dISO,wd){
   var st=Store.get(), A=st.agendaEdits||{}, layers=[A["w"+wd], A[dISO]];
-  layers.forEach(function(L){
+  layers.forEach(function(L,li){
     if(!L) return;
     ev=ev.filter(function(e){ return !(L.hide&&L.hide[e.id]); }).map(function(e){
       var m=L.mod&&L.mod[e.id]; if(!m) return e; var o={}; for(var k in e) o[k]=e[k];
@@ -2189,7 +2189,7 @@ function applyAgendaEdits(ev,dISO,wd){
       if(o.subs===null) delete o.subs;
       o.edited=true; return o;
     });
-    (L.add||[]).forEach(function(x){ var o={}; for(var k in x) o[k]=x[k]; o.kind=o.kind||"work"; o.added=true; ev.push(o); });
+    (L.add||[]).forEach(function(x){ var o={}; for(var k in x) o[k]=x[k]; o.kind=o.kind||"work"; o.added=true; if(li===1) o.dayAdd=true; ev.push(o); });
   });
   return ev;
 }
@@ -3042,7 +3042,9 @@ function addSlot(dISO,startMin){
   var F=slotFields(null,dISO,true); if(startMin!=null){ F[1].value=fromMin(startMin); F[2].value=fromMin(Math.min(H1,startMin+60)); }
   formSheet({title:"Nouveau créneau", eyebrow:fmtLong(dISO), fields:F,
     save:function(v){ if(!v.t.trim()) return "Donne un intitulé."; if(!v.s||!v.e||toMin(v.e)<=toMin(v.s)) return "La fin doit être après le début.";
-      var kind=v.sub==="neutral"?"fixed":"work"; slotLayer(v.scope,dISO).add.push({id:uid("slot"),kind:kind,s:v.s,e:v.e,t:v.t.trim(),sub:v.sub}); }, toast:"Créneau ajouté." });
+      var kind=v.sub==="neutral"?"fixed":"work", nw={id:uid("slot"),kind:kind,s:v.s,e:v.e,t:v.t.trim(),sub:v.sub}; slotLayer(v.scope,dISO).add.push(nw);
+      /* jour vidé (vacances) : le créneau hebdo y apparaît quand même ce jour-là */
+      if(v.scope==="w"&&isOffDay(dISO)){ var cp={}; for(var k in nw) cp[k]=nw[k]; cp.id=uid("slot"); slotLayer("d",dISO).add.push(cp); } }, toast:"Créneau ajouté." });
 }
 
 /* ---------- agenda : glisser pour déplacer, tirer le bas pour allonger, toucher le vide pour créer (façon Google Agenda) ---------- */
@@ -4929,7 +4931,8 @@ function asOne(a){
   var day=fmtDay(d)+(a.weekly?" (chaque "+WD_NAMES[parseISO(d).getDay()]+")":"");
   if(op==="add"){ var s=asHM(a.s), e=asHM(a.e); if(!s||!e||toMin(e)<=toMin(s)) throw new Error("horaire invalide pour « "+(a.t||"")+" »");
     var sub=AS_SUBS[a.sub]&&a.sub!=="perso"?a.sub:"neutral";
-    slotLayer(W,d).add.push({id:uid("slot"),kind:sub==="neutral"?"fixed":"work",s:s,e:e,t:String(a.t||"Créneau").trim(),sub:sub});
+    var nw={id:uid("slot"),kind:sub==="neutral"?"fixed":"work",s:s,e:e,t:String(a.t||"Créneau").trim(),sub:sub}; slotLayer(W,d).add.push(nw);
+    if(W==="w"&&isOffDay(d)){ var cp=Object.assign({},nw,{id:uid("slot")}); slotLayer("d",d).add.push(cp); }
     return "Ajouté "+day+" "+hLabel(s)+"–"+hLabel(e)+" : « "+(a.t||"Créneau")+" »"; }
   var ev=asFind(d,a.id); if(!ev) throw new Error("créneau introuvable le "+fmtDay(d));
   if(asLocked(ev)) throw new Error("« "+ev.t+" » est verrouillé (colle ou DST)");

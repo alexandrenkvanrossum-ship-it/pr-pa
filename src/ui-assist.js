@@ -86,7 +86,8 @@ function asOne(a){
   var day=fmtDay(d)+(a.weekly?" (chaque "+WD_NAMES[parseISO(d).getDay()]+")":"");
   if(op==="add"){ var s=asHM(a.s), e=asHM(a.e); if(!s||!e||toMin(e)<=toMin(s)) throw new Error("horaire invalide pour « "+(a.t||"")+" »");
     var sub=AS_SUBS[a.sub]&&a.sub!=="perso"?a.sub:"neutral";
-    slotLayer(W,d).add.push({id:uid("slot"),kind:sub==="neutral"?"fixed":"work",s:s,e:e,t:String(a.t||"Créneau").trim(),sub:sub});
+    var nw={id:uid("slot"),kind:sub==="neutral"?"fixed":"work",s:s,e:e,t:String(a.t||"Créneau").trim(),sub:sub}; slotLayer(W,d).add.push(nw);
+    if(W==="w"&&isOffDay(d)){ var cp=Object.assign({},nw,{id:uid("slot")}); slotLayer("d",d).add.push(cp); }
     return "Ajouté "+day+" "+hLabel(s)+"–"+hLabel(e)+" : « "+(a.t||"Créneau")+" »"; }
   var ev=asFind(d,a.id); if(!ev) throw new Error("créneau introuvable le "+fmtDay(d));
   if(asLocked(ev)) throw new Error("« "+ev.t+" » est verrouillé (colle ou DST)");

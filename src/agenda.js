@@ -104,8 +104,8 @@ function dayEvents(dISO){
     }
   }
   ev.sort(function(a,b){ return toMin(a.s)-toMin(b.s); });
-  /* jours vidés (vacances, « enlève tout ») : seuls colles et DST restent, quel que soit le reste */
-  if(isOffDay(dISO)) ev=ev.filter(function(e){ return e.kind==="exam"||!!e.colle; });
+  /* jours vidés (vacances, « enlève tout ») : le planning habituel disparaît ; restent colles, DST et les créneaux ajoutés ensuite pour ce jour */
+  if(isOffDay(dISO)) ev=ev.filter(function(e){ return e.kind==="exam"||!!e.colle||!!e.dayAdd; });   /* ce que tu ajoutes toi-même ces jours-là reste */
   return ev;
 }
 
@@ -178,7 +178,7 @@ function roadFor(ev,dISO){
    {hide:{id:true}, mod:{id:{s,e,t,sub}}, add:[{id,s,e,t,sub,kind}]} */
 function applyAgendaEdits(ev,dISO,wd){
   var st=Store.get(), A=st.agendaEdits||{}, layers=[A["w"+wd], A[dISO]];
-  layers.forEach(function(L){
+  layers.forEach(function(L,li){
     if(!L) return;
     ev=ev.filter(function(e){ return !(L.hide&&L.hide[e.id]); }).map(function(e){
       var m=L.mod&&L.mod[e.id]; if(!m) return e; var o={}; for(var k in e) o[k]=e[k];
@@ -187,7 +187,7 @@ function applyAgendaEdits(ev,dISO,wd){
       if(o.subs===null) delete o.subs;
       o.edited=true; return o;
     });
-    (L.add||[]).forEach(function(x){ var o={}; for(var k in x) o[k]=x[k]; o.kind=o.kind||"work"; o.added=true; ev.push(o); });
+    (L.add||[]).forEach(function(x){ var o={}; for(var k in x) o[k]=x[k]; o.kind=o.kind||"work"; o.added=true; if(li===1) o.dayAdd=true; ev.push(o); });
   });
   return ev;
 }

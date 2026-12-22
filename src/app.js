@@ -653,7 +653,9 @@ function addSlot(dISO,startMin){
   var F=slotFields(null,dISO,true); if(startMin!=null){ F[1].value=fromMin(startMin); F[2].value=fromMin(Math.min(H1,startMin+60)); }
   formSheet({title:"Nouveau créneau", eyebrow:fmtLong(dISO), fields:F,
     save:function(v){ if(!v.t.trim()) return "Donne un intitulé."; if(!v.s||!v.e||toMin(v.e)<=toMin(v.s)) return "La fin doit être après le début.";
-      var kind=v.sub==="neutral"?"fixed":"work"; slotLayer(v.scope,dISO).add.push({id:uid("slot"),kind:kind,s:v.s,e:v.e,t:v.t.trim(),sub:v.sub}); }, toast:"Créneau ajouté." });
+      var kind=v.sub==="neutral"?"fixed":"work", nw={id:uid("slot"),kind:kind,s:v.s,e:v.e,t:v.t.trim(),sub:v.sub}; slotLayer(v.scope,dISO).add.push(nw);
+      /* jour vidé (vacances) : le créneau hebdo y apparaît quand même ce jour-là */
+      if(v.scope==="w"&&isOffDay(dISO)){ var cp={}; for(var k in nw) cp[k]=nw[k]; cp.id=uid("slot"); slotLayer("d",dISO).add.push(cp); } }, toast:"Créneau ajouté." });
 }
 
 /* ---------- agenda : glisser pour déplacer, tirer le bas pour allonger, toucher le vide pour créer (façon Google Agenda) ---------- */
