@@ -789,7 +789,7 @@ var DECKS={
   en:["Anglais::Civi","Anglais::Civi::AI","Anglais::Civi::Artists and Commitment","Anglais::Civi::Climate change - Race against global warming","Anglais::Civi::Culture wars","Anglais::Civi::Navigating gender","Anglais::Civi::Politics - Starmer in the storm list","Anglais::Civi::Politics - Starmer in the storm list","Anglais::Civi::Politics in the UK","Anglais::Civi::The challenges facing education","Anglais::Civi::The media","Anglais::Civi::The US","Anglais::Civi::Tipping the scales - justice and politics in Trump's America","Anglais::Oral - Ecrit::Expressions","Anglais::Oral - Ecrit::Nouns","Anglais::Oral - Ecrit::Verbs"],
   de:["Allemand::Civi","Allemand::Civi::Administration, vie en collectivité","Allemand::Civi::Arbeit","Allemand::Civi::Das deutsch-französische Tandem","Allemand::Civi::die AfD","Allemand::Civi::Die Debatte über der Pflichtdienst","Allemand::Civi::Die Länder","Allemand::Civi::Kulturkampf ums Bauhaus (Sachsen-Anhalt)","Allemand::Civi::Migration","Allemand::Civi::Ost-West","Allemand::Civi::Politik","Allemand::Civi::Verrohung der Sprache","Allemand::Civi::Wirtschaft","Allemand::Civi::Ökonomie und Industrie","Allemand::Vocabulaire général::Expressions"]
 };
-var ANKI_MODEL={en:"Anglais FR-EN sobre (nuit)",de:"Allemand <-> Français (éco)"};
+var ANKI_MODEL={en:"Anglais FR-EN sobre (nuit)",de:"Français -> Allemand (presse)"};   /* recto en français, verso en langue étrangère */
 var CIVI_DOC={en:"https://docs.google.com/document/d/1IAtxlkQi-rZg4czoK_PkzHdynwslKpz2AAljBstiqho/edit",de:"https://docs.google.com/document/d/1N1yQu4GTpNpne1TUWBkwg8i2zWYCY7pp6GQnBDUg7vM/edit"};
 var PRESS={data:null,date:null,err:null,loading:false,sections:null,dates:[]};
 function gUrl(){ return ((st().gapi||{}).url||"").trim(); }
@@ -863,8 +863,8 @@ function pressAnki(key,lang,i){
   var sel=Array.prototype.slice.call(document.querySelectorAll('[data-pv]')).filter(function(x){ return x.getAttribute("data-pv")===key && x.checked; }).map(function(x){ return +x.getAttribute("data-j"); });
   if(!sel.length){ toast("Coche au moins un mot."); return; }
   var deck=m.deck||a.paquet||DECKS[lang][0], tag="presse_"+PRESS.data.date;
-  var cards=sel.map(function(j){ var v=a.vocab[j]; return {id:key+"#"+j,lang:lang,deck:deck,model:ANKI_MODEL[lang],front:lang==="en"?v.f:v.t,back:lang==="en"?v.t+(v.uk?" (UK)":""):v.f,note:a.titre||"",tags:"presse "+tag}; });
-  var notes=cards.map(function(c){ var f=lang==="en"?{Front:c.front,Back:c.back,Note:c.note}:{Allemand:c.front,Francais:c.back}; return {deckName:deck,modelName:c.model,fields:f,tags:["presse",tag],options:{allowDuplicate:false}}; });
+  var cards=sel.map(function(j){ var v=a.vocab[j]; return {id:key+"#"+j,lang:lang,deck:deck,model:ANKI_MODEL[lang],front:v.f,back:lang==="en"?v.t+(v.uk?" (UK)":""):v.t,note:a.titre||"",tags:"presse "+tag}; });
+  var notes=cards.map(function(c){ var f=lang==="en"?{Front:c.front,Back:c.back,Note:c.note}:{Francais:c.front,Allemand:c.back}; return {deckName:deck,modelName:c.model,fields:f,tags:["presse",tag],options:{allowDuplicate:false}}; });
   var done=function(msg){ M[key]=Object.assign({},M[key]||{},{anki:iso(today())}); save(); render(); toast(msg); };
   ankiDirect(notes).then(function(r){ var ok=(r||[]).filter(function(x){ return x; }).length; done(ok+" carte"+(ok>1?"s":"")+" ajoutée"+(ok>1?"s":"")+" dans « "+deck.split("::").pop()+" »"+(ok<notes.length?" ("+(notes.length-ok)+" déjà présente"+(notes.length-ok>1?"s":"")+")":"")+"."); },
     function(){ gPost({action:"anki",cards:cards}).then(function(){ done(cards.length+" mot"+(cards.length>1?"s":"")+" en file : ils arrivent dans Anki dès que ton ordinateur est allumé avec Anki ouvert."); },function(e){ toast("Envoi impossible : "+(e&&e.message||e)); }); });
